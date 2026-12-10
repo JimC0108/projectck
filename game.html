@@ -2929,8 +2929,8 @@ body.has-skin .choice.gone {
     ["medium", "hard"],
     ["hard"]
   ];
-  var MOVES = [24, 23, 22, 21, 20, 19, 18, 17, 16, 15];
-  var TARGETS = [600, 800, 1e3, 1200, 1400, 1600, 1800, 2e3, 2200, 2500];
+  var MOVES = [11, 12, 13, 14, 15, 16, 17, 18, 18, 18];
+  var TARGETS = [1e3, 1300, 1600, 1800, 2e3, 2200, 2400, 2600, 2800, 3e3];
   var KINGDOMS = SKILLS.map((skill) => {
     const termSkills = SKILLS.filter((item) => item.term === skill.term);
     return {
@@ -2945,7 +2945,7 @@ body.has-skin .choice.gone {
   });
   var LEVELS = KINGDOMS.flatMap((kingdom) => DIFFICULTIES.map((difficulties, index) => {
     const earlyArch = kingdom.id === "angles" && index < 2;
-    const target = earlyArch ? [350, 400][index] : TARGETS[index];
+    const target = TARGETS[index];
     return {
       id: `k-${kingdom.id}-${index + 1}`,
       world: kingdom.world,
@@ -2955,7 +2955,7 @@ body.has-skin .choice.gone {
       blurb: kingdom.lesson,
       skills: [kingdom.id],
       difficulties: earlyArch ? ["easy"] : difficulties,
-      moves: earlyArch ? [10, 9][index] : MOVES[index],
+      moves: MOVES[index],
       goal: { type: "score", target, label: `Score ${target.toLocaleString("en-US")}` },
       easyStart: earlyArch
     };
@@ -3211,8 +3211,59 @@ body.has-skin .choice.gone {
       }
     }
   }
-  function scoreFor(count, chain) {
-    return Math.round(count * 35 * (1 + chain * 0.5));
+  var MATCH_POINTS = { 3: 100, 4: 260, 5: 520 };
+  var SHAPE_BONUS = 200;
+  var EXTRA_CANDY_POINTS = 20;
+  var SPAWN_BONUS = 50;
+  var WIN_BONUS_PER_MOVE = 20;
+  function matchPoints(size, lShape = false) {
+    let points;
+    if (size >= 6) points = MATCH_POINTS[5] + (size - 5) * 200;
+    else points = MATCH_POINTS[Math.max(3, size)];
+    return points + (lShape ? SHAPE_BONUS : 0);
+  }
+  function comboMultiplier(chain) {
+    return 1 + chain * 0.5;
+  }
+  function shapesOf(groups) {
+    const parent = groups.map((_, i) => i);
+    const find = (i) => {
+      while (parent[i] !== i) {
+        parent[i] = parent[parent[i]];
+        i = parent[i];
+      }
+      return i;
+    };
+    const owner = /* @__PURE__ */ new Map();
+    groups.forEach((group, i) => {
+      for (const cell of group.cells) {
+        if (owner.has(cell.id)) parent[find(i)] = find(owner.get(cell.id));
+        else owner.set(cell.id, i);
+      }
+    });
+    const shapes = /* @__PURE__ */ new Map();
+    groups.forEach((group, i) => {
+      const root = find(i);
+      const shape = shapes.get(root) || { ids: /* @__PURE__ */ new Set(), dirs: /* @__PURE__ */ new Set() };
+      group.cells.forEach((cell) => shape.ids.add(cell.id));
+      shape.dirs.add(group.dir);
+      shapes.set(root, shape);
+    });
+    return [...shapes.values()];
+  }
+  function clearPoints(groups, clearIds, chain) {
+    let points = 0;
+    const matched = /* @__PURE__ */ new Set();
+    for (const shape of shapesOf(groups)) {
+      points += matchPoints(shape.ids.size, shape.dirs.size >= 2);
+      shape.ids.forEach((id) => matched.add(id));
+    }
+    const extra = clearIds.filter((id) => !matched.has(id)).length;
+    points += extra * EXTRA_CANDY_POINTS;
+    return Math.round(points * comboMultiplier(chain));
+  }
+  function blastPoints(count, chain) {
+    return Math.round(count * EXTRA_CANDY_POINTS * comboMultiplier(chain));
   }
   function goalReached(state) {
     if (state.goal.type === "clear") return state.goal.have >= state.goal.target;
@@ -3221,7 +3272,7 @@ body.has-skin .choice.gone {
   function finishIfNeeded(state) {
     if (state.status !== "playing") return;
     if (goalReached(state)) {
-      state.bonus = state.movesLeft * 60;
+      state.bonus = state.movesLeft * WIN_BONUS_PER_MOVE;
       state.score += state.bonus;
       state.status = "won";
       return;
@@ -3263,7 +3314,7 @@ body.has-skin .choice.gone {
           if (pos && state.grid[pos.r][pos.c].type === state.goal.candy) state.goal.have += 1;
         }
       }
-      const gain = scoreFor(clear.size, phases.length) + (spawnId ? 80 : 0);
+      const gain = clearPoints(groups, [...clear], phases.length) + (spawnId ? SPAWN_BONUS : 0);
       state.score += gain;
       const clearIds = [...clear];
       eraseAndFall(state, clearIds);
@@ -3289,7 +3340,7 @@ body.has-skin .choice.gone {
         if (pos && state.grid[pos.r][pos.c].type === state.goal.candy) state.goal.have += 1;
       }
     }
-    const gain = scoreFor(clear.size, phases.length) + 40;
+    const gain = blastPoints(clear.size, phases.length);
     state.score += gain;
     const clearIds = [...clear];
     eraseAndFall(state, clearIds);
@@ -3340,12 +3391,12 @@ body.has-skin .choice.gone {
       const bothColor = used.length === 2 && used.every((cell) => cell.special === "color");
       if (bothColor) {
         const clearIds = next2.grid.flat().map((cell) => cell.id);
-        next2.score += scoreFor(clearIds.length, 0);
+        next2.score += blastPoints(clearIds.length, 0);
         if (next2.goal.type === "clear") {
           for (const cell of next2.grid.flat()) if (cell.type === next2.goal.candy) next2.goal.have += 1;
         }
         eraseAndFall(next2, clearIds);
-        phases.push({ clearIds, spawnId: null, gain: scoreFor(clearIds.length, 0), grid: cloneGrid(next2.grid) });
+        phases.push({ clearIds, spawnId: null, gain: blastPoints(clearIds.length, 0), grid: cloneGrid(next2.grid) });
       } else {
         activateSpecials(next2, used, otherType, phases);
       }
@@ -3366,7 +3417,7 @@ body.has-skin .choice.gone {
         if (pos && next2.grid[pos.r][pos.c].type === next2.goal.candy) next2.goal.have += 1;
       }
     }
-    const gain = scoreFor(clearIds.length, 0);
+    const gain = blastPoints(clearIds.length, 0);
     next2.score += gain;
     eraseAndFall(next2, clearIds);
     phases.push({ clearIds, spawnId: null, gain, grid: cloneGrid(next2.grid) });

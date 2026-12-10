@@ -69,8 +69,9 @@ const DIFFICULTIES = [
   ["medium", "hard"],
   ["hard"],
 ];
-const MOVES = [24, 23, 22, 21, 20, 19, 18, 17, 16, 15];
-const TARGETS = [600, 800, 1000, 1200, 1400, 1600, 1800, 2000, 2200, 2500];
+// Scoring rebalance: level 1 needs about 6-9 matches; rises steadily. Same curve in every kingdom.
+const MOVES = [11, 12, 13, 14, 15, 16, 17, 18, 18, 18];
+const TARGETS = [1000, 1300, 1600, 1800, 2000, 2200, 2400, 2600, 2800, 3000];
 
 export const KINGDOMS = SKILLS.map((skill) => {
   const termSkills = SKILLS.filter((item) => item.term === skill.term);
@@ -87,7 +88,7 @@ export const KINGDOMS = SKILLS.map((skill) => {
 
 export const LEVELS = KINGDOMS.flatMap((kingdom) => DIFFICULTIES.map((difficulties, index) => {
   const earlyArch = kingdom.id === "angles" && index < 2;
-  const target = earlyArch ? [350, 400][index] : TARGETS[index];
+  const target = TARGETS[index];
   return {
     id: `k-${kingdom.id}-${index + 1}`,
     world: kingdom.world,
@@ -97,7 +98,7 @@ export const LEVELS = KINGDOMS.flatMap((kingdom) => DIFFICULTIES.map((difficulti
     blurb: kingdom.lesson,
     skills: [kingdom.id],
     difficulties: earlyArch ? ["easy"] : difficulties,
-    moves: earlyArch ? [10, 9][index] : MOVES[index],
+    moves: MOVES[index],
     goal: { type: "score", target, label: `Score ${target.toLocaleString("en-US")}` },
     easyStart: earlyArch,
   };

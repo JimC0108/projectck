@@ -104,11 +104,12 @@ test("new profiles use the 400-gem certificate goal", () => {
   assert(CERT_GOAL === 400, "goal should be 400");
 });
 
-test("Angle Arch levels 1–2 are shorter and easy only", () => {
+test("Angle Arch levels 1–2 use the shared curve and easy questions only", () => {
   const one = LEVELS.find((level) => level.id === "k-angles-1");
   const two = LEVELS.find((level) => level.id === "k-angles-2");
-  assert(one.moves <= 10 && two.moves <= 10 && one.moves >= 8 && two.moves >= 8, "8–10 moves");
-  assert(one.goal.target <= 400 && two.goal.target <= 400, "targets at most 400");
+  // Scoring rebalance: every kingdom now uses the same moves/target curve (see scoring.test.mjs).
+  assert(one.moves === 11 && two.moves === 12, "level 1 = 11 moves, level 2 = 12 moves");
+  assert(one.goal.target === 1000 && two.goal.target === 1300, "targets 1000 and 1300");
   assert(one.difficulties.join() === "easy" && two.difficulties.join() === "easy", "easy only");
 });
 
