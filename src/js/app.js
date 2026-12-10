@@ -1928,6 +1928,13 @@ function shotAPI() {
       render();
     },
     open(id = "k-angles-1") { startLevel(id); },
+    // Demo/testing helpers (only exist with ?shot=1): read the board, make a swap, set up a locked power-up.
+    board() { return S.run ? S.run.state.grid.map((row) => row.map((cell) => `${cell.type}:${cell.special || ""}`)) : null; },
+    swap(r1, c1, r2, c2) { return onSwap(r1, c1, r2, c2); },
+    score() { return S.run ? S.run.state.score : null; },
+    busy() { return S.busy || !!S.question; },
+    answerRight() { if (S.question) resolvePlay(S.question.q.answer); },
+    lockAt(r, c, power) { S.run.lock = { cellId: S.run.state.grid[r][c].id, power }; placeLock(); },
     ask() {
       if (S.screen !== "level") startLevel("k-angles-1");
       S.run.lock = { cellId: S.run.state.grid[3][3].id, power: "bomb" };

@@ -108,8 +108,8 @@ test("Angle Arch levels 1–2 use the shared curve and easy questions only", () 
   const one = LEVELS.find((level) => level.id === "k-angles-1");
   const two = LEVELS.find((level) => level.id === "k-angles-2");
   // Scoring rebalance: every kingdom now uses the same moves/target curve (see scoring.test.mjs).
-  assert(one.moves === 11 && two.moves === 12, "level 1 = 11 moves, level 2 = 12 moves");
-  assert(one.goal.target === 1000 && two.goal.target === 1300, "targets 1000 and 1300");
+  assert(one.moves === 13 && two.moves === 13, "level 1 = 13 moves, level 2 = 13 moves");
+  assert(one.goal.target === 50 && two.goal.target === 54, "targets 50 and 54");
   assert(one.difficulties.join() === "easy" && two.difficulties.join() === "easy", "easy only");
 });
 

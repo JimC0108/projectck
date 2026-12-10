@@ -69,9 +69,9 @@ const DIFFICULTIES = [
   ["medium", "hard"],
   ["hard"],
 ];
-// Scoring rebalance: level 1 needs about 6-9 matches; rises steadily. Same curve in every kingdom.
-const MOVES = [11, 12, 13, 14, 15, 16, 17, 18, 18, 18];
-const TARGETS = [1000, 1300, 1600, 1800, 2000, 2200, 2400, 2600, 2800, 3000];
+// Score = candies that vanish (1 point each). Level 1 needs about 50 candies; rises steadily. Same curve in every kingdom.
+const MOVES = [13, 13, 14, 14, 15, 15, 16, 16, 17, 18];
+const TARGETS = [50, 54, 58, 62, 66, 70, 74, 78, 82, 88];
 
 export const KINGDOMS = SKILLS.map((skill) => {
   const termSkills = SKILLS.filter((item) => item.term === skill.term);
@@ -99,7 +99,7 @@ export const LEVELS = KINGDOMS.flatMap((kingdom) => DIFFICULTIES.map((difficulti
     skills: [kingdom.id],
     difficulties: earlyArch ? ["easy"] : difficulties,
     moves: MOVES[index],
-    goal: { type: "score", target, label: `Score ${target.toLocaleString("en-US")}` },
+    goal: { type: "score", target, label: `Clear ${target.toLocaleString("en-US")} candies` },
     easyStart: earlyArch,
   };
 }));

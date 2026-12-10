@@ -32,6 +32,7 @@ export function cloneState(state) {
     grid: cloneGrid(state.grid),
     score: state.score,
     bonus: state.bonus,
+    powerCleared: state.powerCleared || 0,
     movesLeft: state.movesLeft,
     goal: { ...state.goal },
     status: state.status,
@@ -169,64 +170,12 @@ function eraseAndFall(state, clearIds) {
   }
 }
 
-// Scoring by match size. Bigger matches and L/T shapes are worth much more than a plain 3.
-export const MATCH_POINTS = { 3: 100, 4: 260, 5: 520 };
-export const SHAPE_BONUS = 200; // L or T shape
-export const EXTRA_CANDY_POINTS = 20; // each candy cleared by a special, beyond the matched ones
-export const SPAWN_BONUS = 50; // a new special candy appears
-export const WIN_BONUS_PER_MOVE = 20; // leftover moves when the level is won
+// Score = the number of candies that vanish from the board, by any means: matches, cascades,
+// specials, bombs and quiz power-ups. 1 point per candy. No multipliers or bonuses.
+export const POINTS_PER_CANDY = 1;
 
-export function matchPoints(size, lShape = false) {
-  let points;
-  if (size >= 6) points = MATCH_POINTS[5] + (size - 5) * 200;
-  else points = MATCH_POINTS[Math.max(3, size)];
-  return points + (lShape ? SHAPE_BONUS : 0);
-}
-
-// Combo multiplier: the first clear of a move is x1, the next cascade x2, then x3...
-export function comboMultiplier(chain) {
-  return 1 + chain * 0.5;
-}
-
-// Splits the matched candies into connected shapes (a horizontal and a vertical run that share a candy form an L or T).
-function shapesOf(groups) {
-  const parent = groups.map((_, i) => i);
-  const find = (i) => { while (parent[i] !== i) { parent[i] = parent[parent[i]]; i = parent[i]; } return i; };
-  const owner = new Map();
-  groups.forEach((group, i) => {
-    for (const cell of group.cells) {
-      if (owner.has(cell.id)) parent[find(i)] = find(owner.get(cell.id));
-      else owner.set(cell.id, i);
-    }
-  });
-  const shapes = new Map();
-  groups.forEach((group, i) => {
-    const root = find(i);
-    const shape = shapes.get(root) || { ids: new Set(), dirs: new Set() };
-    group.cells.forEach((cell) => shape.ids.add(cell.id));
-    shape.dirs.add(group.dir);
-    shapes.set(root, shape);
-  });
-  return [...shapes.values()];
-}
-
-// Points for one clear: matched shapes by size, plus a small amount for candies a special blew up.
-
-function clearPoints(groups, clearIds, chain) {
-  let points = 0;
-  const matched = new Set();
-  for (const shape of shapesOf(groups)) {
-    points += matchPoints(shape.ids.size, shape.dirs.size >= 2);
-    shape.ids.forEach((id) => matched.add(id));
-  }
-  const extra = clearIds.filter((id) => !matched.has(id)).length;
-  points += extra * EXTRA_CANDY_POINTS;
-  return Math.round(points * comboMultiplier(chain));
-}
-
-// Points for a clear with no match behind it (a tapped special or a quiz power-up).
-function blastPoints(count, chain) {
-  return Math.round(count * EXTRA_CANDY_POINTS * comboMultiplier(chain));
+function clearIds0(clear) {
+  return [...clear];
 }
 
 function goalReached(state) {
@@ -237,8 +186,7 @@ function goalReached(state) {
 function finishIfNeeded(state) {
   if (state.status !== "playing") return;
   if (goalReached(state)) {
-    state.bonus = state.movesLeft * WIN_BONUS_PER_MOVE;
-    state.score += state.bonus;
+    state.bonus = 0; // leftover moves no longer add to the score (stars still use moves left)
     state.status = "won";
     return;
   }
@@ -280,8 +228,10 @@ function resolveLoops(state, phases, preferId) {
         if (pos && state.grid[pos.r][pos.c].type === state.goal.candy) state.goal.have += 1;
       }
     }
-    const gain = clearPoints(groups, [...clear], phases.length) + (spawnId ? SPAWN_BONUS : 0);
+    const power = clearIds0(clear).filter((id) => !new Set(matched.map((cell) => cell.id)).has(id)).length;
+    const gain = clear.size * POINTS_PER_CANDY;
     state.score += gain;
+    state.powerCleared = (state.powerCleared || 0) + power;
     const clearIds = [...clear];
     eraseAndFall(state, clearIds);
     phases.push({ clearIds, spawnId, gain, grid: cloneGrid(state.grid) });
@@ -307,8 +257,9 @@ function activateSpecials(state, cells, otherType, phases) {
       if (pos && state.grid[pos.r][pos.c].type === state.goal.candy) state.goal.have += 1;
     }
   }
-  const gain = blastPoints(clear.size, phases.length);
+  const gain = clear.size * POINTS_PER_CANDY;
   state.score += gain;
+  state.powerCleared = (state.powerCleared || 0) + clear.size;
   const clearIds = [...clear];
   eraseAndFall(state, clearIds);
   phases.push({ clearIds, spawnId: null, gain, grid: cloneGrid(state.grid) });
@@ -361,12 +312,13 @@ export function trySwap(state, r1, c1, r2, c2) {
     const bothColor = used.length === 2 && used.every((cell) => cell.special === "color");
     if (bothColor) {
       const clearIds = next.grid.flat().map((cell) => cell.id);
-      next.score += blastPoints(clearIds.length, 0);
+      next.score += clearIds.length * POINTS_PER_CANDY;
+      next.powerCleared = (next.powerCleared || 0) + clearIds.length;
       if (next.goal.type === "clear") {
         for (const cell of next.grid.flat()) if (cell.type === next.goal.candy) next.goal.have += 1;
       }
       eraseAndFall(next, clearIds);
-      phases.push({ clearIds, spawnId: null, gain: blastPoints(clearIds.length, 0), grid: cloneGrid(next.grid) });
+      phases.push({ clearIds, spawnId: null, gain: clearIds.length * POINTS_PER_CANDY, grid: cloneGrid(next.grid) });
     } else {
       activateSpecials(next, used, otherType, phases);
     }
@@ -380,7 +332,7 @@ export function trySwap(state, r1, c1, r2, c2) {
 export function clearCells(state, ids) {
   const next = cloneState(state);
   const phases = [];
-  const clearIds = ids.filter((id) => findPos(next.grid, id));
+  const clearIds = [...new Set(ids)].filter((id) => findPos(next.grid, id));
   if (!clearIds.length) return { state, phases };
   if (next.goal.type === "clear") {
     for (const id of clearIds) {
@@ -388,8 +340,9 @@ export function clearCells(state, ids) {
       if (pos && next.grid[pos.r][pos.c].type === next.goal.candy) next.goal.have += 1;
     }
   }
-  const gain = blastPoints(clearIds.length, 0);
+  const gain = clearIds.length * POINTS_PER_CANDY;
   next.score += gain;
+  next.powerCleared = (next.powerCleared || 0) + clearIds.length;
   eraseAndFall(next, clearIds);
   phases.push({ clearIds, spawnId: null, gain, grid: cloneGrid(next.grid) });
   resolveLoops(next, phases, null);
