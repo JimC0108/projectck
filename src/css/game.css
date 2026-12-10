@@ -1255,3 +1255,55 @@ input[type="text"], input[type="password"], .draft {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* ---- Kid requests: floating pet, share row, pet hints, rename, button skins ---- */
+[hidden] { display: none !important; }
+.toon img.pet-cloud { animation: pet-bob 2.8s ease-in-out infinite; will-change: transform; }
+@keyframes pet-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-8px); }
+}
+.share-row { margin-top: 6px; }
+.share-row .btn { margin-top: 8px; }
+.ios-hint { margin: 6px 0 0; font-size: 14px; font-weight: 600; text-align: center; color: #7a4a96; }
+
+.pet-hint-box { margin: 8px 0 4px; display: grid; gap: 6px; justify-items: start; }
+.pet-bubble {
+  margin: 0; padding: 8px 12px; border-radius: 16px 16px 16px 4px; background: #fff3c4; border: 2px solid #ffd45a;
+  font-weight: 600; font-size: 15px; line-height: 1.3; color: #5a3874; animation: pet-pop 220ms ease;
+}
+@keyframes pet-pop { from { transform: scale(.92); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+.choice.gone { opacity: .35; text-decoration: line-through; filter: grayscale(.6); }
+
+.pet-tag { font-weight: 700; color: #7a4a96; margin: 2px 0 4px; }
+.pet-panel, .skin-panel { margin-top: 12px; padding: 12px; border-radius: 18px; background: rgba(255,255,255,.75); border: 3px dashed #f3c6e4; text-align: left; }
+.pet-panel h3, .skin-panel h3 { margin: 4px 0; }
+.pet-panel p, .skin-panel p { margin: 2px 0 8px; font-size: 14px; }
+.pet-row { display: flex; align-items: center; gap: 6px; margin: 8px 0; }
+.pet-thumb { width: 44px; height: 44px; object-fit: contain; flex: none; }
+.pet-input { flex: 1 1 auto; min-width: 0; min-height: 44px; font: inherit; font-weight: 700; padding: 6px 10px; border-radius: 12px; border: 3px solid #f3c6e4; color: var(--ink); background: #fff; }
+.pet-row .btn { margin: 0; }
+
+.draw-pad canvas { width: 100%; max-width: 360px; aspect-ratio: 8 / 5; display: block; margin: 0 auto 8px; border-radius: 16px; border: 3px solid #f3c6e4; touch-action: none; background: #fff8fd; cursor: crosshair; }
+.pad-tools { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; margin: 6px 0; }
+.pad-tools.colors { display: grid; grid-template-columns: repeat(4, 44px); justify-content: center; gap: 8px 12px; }
+.swatch { width: 44px; height: 44px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 0 0 2px #c9a0dc; padding: 0; }
+.swatch.on { box-shadow: 0 0 0 4px var(--ink); }
+.brush { width: 44px; height: 44px; border-radius: 12px; border: 3px solid #f3c6e4; background: #fff; display: grid; place-items: center; padding: 0; }
+.brush i { display: block; border-radius: 50%; background: var(--ink); }
+.brush.on { border-color: var(--ink); }
+.skin-list { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.skin-item { position: relative; }
+.skin-chip { min-width: 64px; height: 44px; border-radius: 14px; border: 3px solid #fff; box-shadow: 0 0 0 2px #c9a0dc; background: #fff center/cover no-repeat; font-weight: 700; color: var(--ink); padding: 0 10px; }
+.skin-item .skin-chip { width: 88px; height: 56px; }
+.skin-chip.on { box-shadow: 0 0 0 4px var(--ink); }
+.skin-del { position: absolute; top: -10px; right: -10px; width: 28px; height: 28px; min-width: 28px; border-radius: 50%; border: 2px solid #fff; background: #e4234f; color: #fff; font-size: 13px; padding: 0; line-height: 1; }
+
+/* A drawn skin sits under a soft dark wash so the words stay readable. */
+body.has-skin .btn, body.has-skin .choice, body.has-skin .tabs button.active {
+  background-image: linear-gradient(rgba(60, 20, 90, .38), rgba(60, 20, 90, .38)), var(--skin-img) !important;
+  background-size: cover !important;
+  background-position: center !important;
+  color: #fff !important;
+  text-shadow: 0 1px 3px rgba(0,0,0,.95), 0 0 8px rgba(0,0,0,.7) !important;
+}

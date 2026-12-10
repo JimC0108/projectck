@@ -196,7 +196,7 @@ export function chibiSVG(avatar = DEFAULT_AVATAR, size = 160, opts = {}) {
     if (!itemId) return "";
     const file = layerFile(base, slot, itemId);
     if (!LAYER_FILES.has(file)) return "";
-    return `<img alt="" src="${spriteURL(file)}" style="z-index:${index}">`;
+    return `<img alt="" ${slot === "pet" ? `class="pet-layer ${itemId}" ` : ""}src="${spriteURL(file)}" style="z-index:${index}">`;
   }).join("");
   const figure = `<span class="toon" style="width:${size}px">${layers}</span>`;
   if (!opts.scene) return figure;

@@ -13,7 +13,11 @@ import {
   BADGES, leaderRow, findItem, addGems, awardReviewGems, creditDailyProgress,
   DAILY_CROWNS, RAINBOW_CROWN,
 } from "./storage.js";
+import { activePet, hintBudget, itemLabel, nextHint, ownedPets, petName, resetPetName, setPetName, MAX_PET_NAME } from "./pets.js";
+import { PAD, MAX_SKINS, activeSkin, addSkin, applySkin, attachPad, pickSkin, removeSkin, skinList } from "./skins.js";
+import { inviteFriends, installApp, setupPWA, shareRowHTML, syncInstallButtons } from "./pwa.js";
 
+const SHOP_TABS = [...TABS, { id: "skin", label: "Buttons" }];
 const audio = createAudio();
 const S = {
   screen: "login",
@@ -155,7 +159,7 @@ function gemPanel(profile) {
     <div class="total-row">${gemSVG(42)} ${profile.gems.toLocaleString("en-US")}</div>
     <div class="unlock-card">
       <div class="red-flag">New unlock</div>
-      <div class="unlock-name">${unlock ? esc(unlock.name) : "Play a level to unlock a prize"}</div>
+      <div class="unlock-name">${unlock ? esc(itemLabel(profile, unlock)) : "Play a level to unlock a prize"}</div>
       ${art}
       ${unlock ? `<div class="new-flag" style="position:static;display:inline-block;margin-top:4px">NEW!</div>` : ""}
     </div>
@@ -165,6 +169,7 @@ function gemPanel(profile) {
       ${chestSVG()}
     </div>
     <button class="btn purple wide" type="button" data-action="shop">🎨 Customize</button>
+    ${shareRowHTML()}
     <div class="challenge">
       <h3>Gem challenge</h3>
       <div class="ch-count">${gemSVG(18)} ${challenge.earned.toLocaleString("en-US")} of ${challenge.goal.toLocaleString("en-US")}</div>
@@ -275,6 +280,7 @@ function greetHTML() {
     <p class="session-hint">Today's idea: two quick levels, or about 10 minutes. You can stop anytime.</p>
     ${castRow("Pip is ready. Let's shoo that fog!")}
     <button class="btn pink wide" type="button" data-action="planets">Let's play!</button>
+    ${shareRowHTML()}
   </section>`;
 }
 
@@ -337,6 +343,147 @@ function planetsHTML() {
   }).join("");
   const knockout = `<svg class="planet-knockout" width="0" height="0" aria-hidden="true"><filter id="planet-knockout" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  6 6 6 0 -0.8"/></filter></svg>`;
   return `${topbar()}<section class="galaxy">${knockout}<h1>Candy Galaxy</h1><p>Pick a planet. Each kingdom is one topic, with 10 levels inside.</p><div class="planet-grid">${cards}</div></section>${dock("planets")}`;
+}
+
+// ---- Pet names, pet hints, button skins ----
+
+function petTagHTML(profile) {
+  const pet = activePet(profile);
+  return pet && profile.avatar.pet === pet.key ? `<div class="pet-tag">🐾 <span data-pet-label="${pet.id}"></span></div>` : "";
+}
+
+function petNamePanelHTML() {
+  const pets = ownedPets(S.profile);
+  if (!pets.length) return `<div class="pet-panel"><h3>Name your pet</h3><p>Buy a pet first. Then you can give it a name!</p></div>`;
+  return `<div class="pet-panel"><h3>Name your pets</h3><p>Your pet gives you hints in quizzes, in its own voice.</p>${pets.map((pet) => `
+    <div class="pet-row" data-pet-row="${pet.id}">
+      <img class="pet-thumb" src="${spriteURL(`${pet.id}.png`)}" alt="">
+      <input class="pet-input" type="text" maxlength="${MAX_PET_NAME}" autocomplete="off" autocapitalize="words" spellcheck="false" data-pet-input="${pet.id}" aria-label="Name for ${esc(pet.name)}" placeholder="${esc(pet.name)}">
+      <button class="btn green tiny" type="button" data-action="pet-rename" data-id="${pet.id}">Save</button>
+      <button class="btn gold tiny" type="button" data-action="pet-reset" data-id="${pet.id}" aria-label="Reset name">Reset</button>
+    </div>`).join("")}</div>`;
+}
+
+function skinPanelHTML() {
+  const skins = skinList(S.profile);
+  const on = activeSkin(S.profile);
+  return `<div class="skin-panel">
+    <h3>Draw your own buttons</h3>
+    <p>Draw a design. Save it, and every button wears it!</p>
+    <div class="draw-pad" data-skin-pad>
+      <canvas width="512" height="320" aria-label="Drawing pad"></canvas>
+      <div class="pad-tools colors">
+        ${PAD.COLORS.map((color, i) => `<button type="button" class="swatch ${i === 0 ? "on" : ""}" data-pad-color="${color}" style="background:${color}" aria-label="Color ${i + 1}"></button>`).join("")}
+      </div>
+      <div class="pad-tools">
+        ${PAD.SIZES.map((size, i) => `<button type="button" class="brush ${i === 1 ? "on" : ""}" data-pad-size="${size}" aria-label="Brush ${i + 1}"><i style="width:${Math.max(6, size)}px;height:${Math.max(6, size)}px"></i></button>`).join("")}
+      </div>
+      <div class="pad-tools">
+        <button class="btn gold tiny" type="button" data-pad-tool="undo">↩ Undo</button>
+        <button class="btn gold tiny" type="button" data-pad-tool="clear">Clear</button>
+      </div>
+      <button class="btn green wide" type="button" data-action="skin-save">Save as button style (${skins.length}/${MAX_SKINS})</button>
+    </div>
+    <h3>Your button styles</h3>
+    <div class="skin-list">
+      <button type="button" class="skin-chip ${on ? "" : "on"}" data-action="skin-pick" data-id="">Plain</button>
+      ${skins.map((skin) => `<span class="skin-item"><button type="button" class="skin-chip ${on?.id === skin.id ? "on" : ""}" data-action="skin-pick" data-id="${esc(skin.id)}" style="background-image:url('${skin.png}')" aria-label="Use this drawing"></button><button type="button" class="skin-del" data-action="skin-del" data-id="${esc(skin.id)}" aria-label="Delete this drawing">✕</button></span>`).join("")}
+    </div>
+  </div>`;
+}
+
+// Runs after every render: fills in text that must be set as text, not HTML, and wires the pad.
+function afterRender() {
+  applySkin(S.profile);
+  syncInstallButtons();
+  if (!S.profile) return;
+  document.querySelectorAll("[data-pet-label]").forEach((el) => { el.textContent = petName(S.profile, el.dataset.petLabel); });
+  document.querySelectorAll("[data-pet-input]").forEach((el) => { el.value = petName(S.profile, el.dataset.petInput); });
+  const pad = document.querySelector("[data-skin-pad]");
+  if (pad) S.pad = attachPad(pad, (S.padStrokes ||= []));
+  else S.pad = null;
+  fillHintSlots();
+}
+
+function hintBucket() {
+  return S.question || (S.review && S.review.phase === "ask" ? S.review : null);
+}
+
+function hintQuestion(bucket) {
+  return bucket.q || bucket.queue?.[bucket.index];
+}
+
+function hintSlotHTML(explained) {
+  if (explained || !S.profile || !activePet(S.profile)) return "";
+  return `<div class="pet-hint-box" data-hint-slot><button class="btn purple tiny" type="button" data-action="pet-hint"></button><div class="pet-bubbles" aria-live="polite"></div></div>`;
+}
+
+function fillHintSlots() {
+  const slot = document.querySelector("[data-hint-slot]");
+  const bucket = hintBucket();
+  const pet = S.profile && activePet(S.profile);
+  if (!slot || !bucket || !pet) return;
+  const used = bucket.hintsUsed || 0;
+  const left = Math.max(0, hintBudget(pet) - used);
+  const button = slot.querySelector("button");
+  button.textContent = left ? `🐾 Ask ${petName(S.profile, pet)} for a hint (${left} left)` : `${petName(S.profile, pet)} has no more hints`;
+  button.disabled = !left || bucket.done === true;
+  const box = slot.querySelector(".pet-bubbles");
+  box.textContent = "";
+  for (const text of bucket.hintLog || []) {
+    const line = document.createElement("p");
+    line.className = "pet-bubble";
+    line.textContent = text;
+    box.appendChild(line);
+  }
+}
+
+function askPetHint() {
+  const bucket = hintBucket();
+  const pet = S.profile && activePet(S.profile);
+  if (!bucket || !pet || bucket.done) return;
+  const now = Date.now();
+  if (now < (S.hintLockUntil || 0)) return;
+  S.hintLockUntil = now + 700;
+  const q = hintQuestion(bucket);
+  const hint = nextHint(q, pet, { hintsUsed: bucket.hintsUsed || 0, gone: bucket.gone || new Set(), choices: bucket.choices }, petName(S.profile, pet), (c) => displayChoice(q, c));
+  if (!hint) return;
+  bucket.hintsUsed = (bucket.hintsUsed || 0) + 1;
+  bucket.hintLog = [...(bucket.hintLog || []), hint.text];
+  if (hint.gone != null) {
+    bucket.gone = new Set([...(bucket.gone || []), hint.gone]);
+    const index = bucket.choices.indexOf(hint.gone);
+    const el = document.querySelector(`[data-choice="${index}"]`);
+    if (el) { el.disabled = true; el.classList.add("gone"); }
+  }
+  fillHintSlots();
+}
+
+function saveSkinFromPad() {
+  if (!S.pad || S.skinBusy) return;
+  if (S.pad.isEmpty()) { toast("Draw something first!"); return; }
+  S.skinBusy = true;
+  setTimeout(() => { S.skinBusy = false; }, 800);
+  const result = addSkin(S.profile, S.pad.toPNG());
+  if (!result.ok) {
+    toast(result.reason === "full" ? `You can keep ${MAX_SKINS} styles. Delete one first.` : "That drawing could not be saved.");
+    return;
+  }
+  S.padStrokes = [];
+  save();
+  render();
+  toast("New button style saved!");
+}
+
+function renamePet(id, input) {
+  const result = setPetName(S.profile, id, input?.value);
+  if (!result.ok) {
+    toast(result.reason === "empty" ? "Type a name first." : result.reason === "unkind" ? "Please pick a kind name with letters." : "You need to own this pet first.");
+    return;
+  }
+  save();
+  render();
+  toast(`Nice! Your pet is now ${result.name}.`);
 }
 
 function reducedMotion() {
@@ -653,7 +800,7 @@ function itemEquipped(profile, item) {
 
 function shopHTML() {
   const profile = S.profile;
-  const tab = TABS.some((item) => item.id === S.shopTab) ? S.shopTab : "hat";
+  const tab = SHOP_TABS.some((item) => item.id === S.shopTab) ? S.shopTab : "hat";
   const items = itemsIn(tab);
   const reward = S.celebrate;
   const wonKingdom = reward?.level?.kingdom ? kingdomById(reward.level.kingdom) : null;
@@ -667,7 +814,7 @@ function shopHTML() {
     const need = item.price > 0 && !profile.owned.includes(item.id) ? Math.max(0, item.price - profile.gems) : 0;
     return {
       id: item.id,
-      name: item.name,
+      name: itemLabel(profile, item),
       owned: profile.owned.includes(item.id),
       equipped: itemEquipped(profile, item),
       price: item.price,
@@ -683,16 +830,18 @@ function shopHTML() {
     ${chibiSVG(profile.avatar, reward ? 220 : 170, { scene: true, world: S.world })}
     <div class="bases">${bases}</div>
     <div class="name-tag">${esc(profile.name)}</div>
+    ${petTagHTML(profile)}
     <div class="rank-pill">${esc(rankOf(profile).name)}</div>
     <div class="total-row" style="font-size:28px">${gemSVG(28)} ${profile.gems}</div>
-    <div class="tabs">${TABS.map((item) => `<button type="button" data-action="tab" data-tab="${item.id}" class="${tab === item.id ? "active" : ""}">${item.label}</button>`).join("")}</div>
-    <div class="shop-grid">${cards.map((item) => `<button class="item-card ${item.owned ? "owned" : "locked"} ${item.equipped ? "equipped" : ""}" type="button" data-action="${item.base ? "base-equip" : "item"}" data-id="${item.id}" data-base="${item.base || ""}">
+    <div class="tabs">${SHOP_TABS.map((item) => `<button type="button" data-action="tab" data-tab="${item.id}" class="${tab === item.id ? "active" : ""}">${item.label}</button>`).join("")}</div>
+    ${tab === "skin" ? skinPanelHTML() : `<div class="shop-grid">${cards.map((item) => `<button class="item-card ${item.owned ? "owned" : "locked"} ${item.equipped ? "equipped" : ""}" type="button" data-action="${item.base ? "base-equip" : "item"}" data-id="${item.id}" data-base="${item.base || ""}">
         ${item.fresh ? `<span class="new-flag">NEW!</span>` : ""}
         ${item.owned ? `<span class="check">✓</span>` : ""}
         ${item.art ? `<img class="item-icon${item.thumb ? " bg-thumb" : ""}" src="${item.art}" alt="">` : `<span class="item-icon item-none">None</span>`}
         <span class="item-name">${esc(item.name)}</span>
         ${item.owned || item.base ? "" : `<span class="price">🔒 ${item.price} ${gemSVG(14)}</span>${item.need ? `<small class="need-gems">Need ${item.need} more gems</small>` : ""}`}
-      </button>`).join("")}</div>
+      </button>`).join("")}</div>`}
+    ${tab === "pet" ? petNamePanelHTML() : ""}
   </section>${dock("shop")}`;
 }
 
@@ -705,6 +854,7 @@ function profileHTML() {
     ${chibiSVG(profile.avatar, 160, { scene: true, world: S.world })}
     <div class="name-tag">${esc(profile.name)}</div>
     <p class="rank-pill">${esc(rank.name)}</p>
+    ${petTagHTML(profile)}
     <p>${esc(rank.next)}</p>
     <div class="stat-grid">
       <div class="stat"><b>${stars}</b><br>Stars</div>
@@ -720,6 +870,7 @@ function profileHTML() {
     <div class="badge-grid">${BADGES.map((badge) => `<div class="badge ${profile.badges.includes(badge.id) ? "" : "off"}"><strong>${esc(badge.name)}</strong><br><small>${esc(badge.desc)}</small></div>`).join("")}</div>
     <button class="btn gold wide" type="button" data-action="cert">Certificate</button>
     <button class="btn gold wide" type="button" data-action="watch-story">Watch story</button>
+    ${shareRowHTML()}
     <button class="btn blue wide" type="button" data-action="login">Switch player</button>
   </section>${dock("profile")}`;
 }
@@ -795,6 +946,7 @@ function certHTML() {
 function questionInner(q, explained, auto = false) {
   const figure = figureSVG(q.spec);
   const choices = S.question?.choices || S.review?.choices || [];
+  const goneSet = (S.question || S.review)?.gone || new Set();
   const colors = ["pink", "blue", "green", "purple"];
   const choiceHTML = q.type === "mc"
     ? `<div class="choices">${choices.map((choice, index) => {
@@ -803,7 +955,7 @@ function questionInner(q, explained, auto = false) {
       if (explained && choice === q.answer) mark = "correct";
       if (explained && S.review && choice === S.review.picked && choice !== q.answer) mark = "wrong";
       if (explained && S.question && choice === S.question.picked && choice !== q.answer) mark = "wrong";
-      return `<button class="choice ${colors[index % 4]} ${shown.length > 28 ? "long" : ""} ${mark}" type="button" data-choice="${index}" ${explained ? "disabled" : ""}>${esc(shown)}</button>`;
+      return `<button class="choice ${colors[index % 4]} ${shown.length > 28 ? "long" : ""} ${mark} ${goneSet.has(choice) ? "gone" : ""}" type="button" data-choice="${index}" ${explained || goneSet.has(choice) ? "disabled" : ""}>${esc(shown)}</button>`;
     }).join("")}</div>`
     : `<div class="draft" aria-live="polite">${esc((S.question || S.review).draft || "") || " "}</div>
       <div class="pad">${["1","2","3","4","5","6","7","8","9", q.answerFormat === "fraction" ? "/" : "C", "0", "⌫"].map((key) => `<button class="btn ${"blue"}" type="button" data-key="${key === "⌫" ? "back" : key === "C" ? "clear" : key}" ${explained ? "disabled" : ""}>${key}</button>`).join("")}</div>
@@ -821,7 +973,7 @@ function questionInner(q, explained, auto = false) {
   const offset = circ * (1 - Math.max(0, left) / total);
   const warn = left / total < 0.45 ? "warn" : "";
   const danger = left / total < 0.2 ? "danger" : "";
-  return `${figure}<div class="q-row"><div><p class="prompt">${esc(q.prompt)}</p></div><div class="timer ${warn} ${danger}"><svg viewBox="0 0 80 80"><circle class="track" cx="40" cy="40" r="32"/><circle class="prog" cx="40" cy="40" r="32" stroke-dasharray="${circ}" stroke-dashoffset="${offset}"/></svg><b>${seconds}s</b></div></div>${choiceHTML}${explain}`;
+  return `${figure}<div class="q-row"><div><p class="prompt">${esc(q.prompt)}</p></div><div class="timer ${warn} ${danger}"><svg viewBox="0 0 80 80"><circle class="track" cx="40" cy="40" r="32"/><circle class="prog" cx="40" cy="40" r="32" stroke-dasharray="${circ}" stroke-dashoffset="${offset}"/></svg><b>${seconds}s</b></div></div>${hintSlotHTML(explained)}${choiceHTML}${explain}`;
 }
 
 function levelHTML() {
@@ -846,6 +998,7 @@ function render() {
   const screens = { login: loginHTML, greet: greetHTML, story: storyHTML, tale: taleHTML, planets: planetsHTML, kingdoms: kingdomsHTML, map: mapHTML, shop: shopHTML, profile: profileHTML, board: boardHTML, review: reviewHTML, help: helpHTML, cert: certHTML, win: winHTML };
   if (S.screen === "level") {
     root.innerHTML = `<div class="sky playing">${levelHTML()}</div>`;
+    applySkin(S.profile);
     requestAnimationFrame(() => {
       if (S.screen !== "level" || !S.run) return;
       syncBoard(S.run.state.grid, true);
@@ -862,6 +1015,7 @@ function render() {
   if (S.screen === "board" && S.boardTab === "online" && leaderboard.mode === "supabase" && !S.boardRows.length && !S.boardNote) loadOnline();
   audio.setScene(musicScene());
   if (S.screen === "win") animateGemCount(S.celebrate?.gems || 0);
+  afterRender();
 }
 
 function updateHUD() {
@@ -1031,11 +1185,16 @@ function selectTile(r, c) {
   syncBoard(S.run.state.grid, true);
 }
 
+const LOCK_CHANCE = 0.65;
+const LOCK_COOLDOWN_MS = 6000;
+
 function maybeSpawn() {
   if (!S.run || S.run.lock || S.run.movesUsed < 2 || S.run.state.status !== "playing" || S.run.state.movesLeft < 3) return;
+  // Pop-ups come more often (65% of moves, was 45%), but never within LOCK_COOLDOWN_MS of the last one closing.
+  if (Date.now() - (S.run.lockClosedAt || 0) < LOCK_COOLDOWN_MS) return;
   const early = S.run.level.easyStart || (S.run.level.kingdom === "angles" && S.run.level.n <= 2);
-  if (!early && Math.random() > 0.45) return;
-  if (early && S.run.movesUsed > 2 && Math.random() > 0.45) return;
+  if (!early && Math.random() > LOCK_CHANCE) return;
+  if (early && S.run.movesUsed > 2 && Math.random() > LOCK_CHANCE) return;
   const cells = S.run.state.grid.flat();
   const cell = cells[Math.floor(Math.random() * cells.length)];
   const power = ["bomb", "line", "color", "shuffle", "moves"][Math.floor(Math.random() * 5)];
@@ -1076,6 +1235,7 @@ function paintQuestion(mode) {
   document.querySelector(".level-screen")?.classList.add("asking");
   const explained = mode === "wrong" || mode === "correct";
   host.innerHTML = `<h3>Solve to unlock the ${power}!</h3>${questionInner(S.question.q, explained, false)}`;
+  fillHintSlots();
   if (S.run) requestAnimationFrame(() => S.run && syncBoard(S.run.state.grid, true));
 }
 
@@ -1129,6 +1289,7 @@ async function activate(power) {
   const state = S.run.state;
   const pos = S.run.lock ? findCell(S.run.lock.cellId) : null;
   S.run.lock = null;
+  S.run.lockClosedAt = Date.now();
   placeLock();
   if (power === "moves") {
     S.run.state = grantMoves(state, 5);
@@ -1151,6 +1312,7 @@ function closeWrongPower() {
   S.question = null;
   if (S.run) {
     S.run.lock = null;
+    S.run.lockClosedAt = Date.now();
     placeLock();
   }
   const host = document.getElementById("qcard");
@@ -1186,7 +1348,7 @@ function winHTML() {
   const ending = reward.level?.n === 10 ? kingdom?.ending || "" : "";
   const shrink = reward.level?.n === 10;
   const pipLine = ending ? `Pip: Yes! ${ending}` : "Pip: Sparkle time! You got it!";
-  const itemNote = reward.item ? `New prize: ${reward.item.name}!` : reward.gems ? "Gems added to your pouch!" : "You did it!";
+  const itemNote = reward.item ? `New prize: ${itemLabel(S.profile, reward.item)}!` : reward.gems ? "Gems added to your pouch!" : "You did it!";
   const streakNote = reward.streak ? `Daily streak: ${reward.streak.days} day${reward.streak.days === 1 ? "" : "s"}! +${reward.streak.gems} gems` : "";
   return `${topbar()}<section class="win-show">
     ${confettiHTML()}
@@ -1314,6 +1476,9 @@ function nextReview() {
   session.choices = shuffle(q.choices || []);
   session.draft = "";
   session.picked = null;
+  session.hintsUsed = 0;
+  session.hintLog = [];
+  session.gone = new Set();
   session.total = TIME_LIMIT[q.difficulty] * 1000;
   session.left = session.total;
   render();
@@ -1583,10 +1748,29 @@ function onClick(event) {
     render();
     if (!result.ok) toast(`You need ${item.price - S.profile.gems} more gems.`);
     else if (!result.equipped) {
-      toast(`${item.name} is yours!`);
+      toast(`${itemLabel(S.profile, item)} is yours!`);
       if (item.price > 0) submitBoard();
     }
   } else if (action === "practice") startReview(button.dataset.skill);
+  else if (action === "invite") inviteFriends(toast);
+  else if (action === "install") installApp(toast);
+  else if (action === "pet-hint") askPetHint();
+  else if (action === "pet-rename") renamePet(button.dataset.id, document.querySelector(`[data-pet-input="${button.dataset.id}"]`));
+  else if (action === "pet-reset") {
+    resetPetName(S.profile, button.dataset.id);
+    save();
+    render();
+    toast("Name reset.");
+  } else if (action === "skin-save") saveSkinFromPad();
+  else if (action === "skin-pick") {
+    pickSkin(S.profile, button.dataset.id);
+    save();
+    render();
+  } else if (action === "skin-del") {
+    removeSkin(S.profile, button.dataset.id);
+    save();
+    render();
+  }
 }
 
 function onInput(event) {
@@ -1695,6 +1879,13 @@ function boot() {
     if (S.screen === "level" && S.run) syncBoard(S.run.state.grid, true);
   });
   document.addEventListener("keydown", (event) => {
+    const petField = event.target.closest?.("[data-pet-input]");
+    if (petField && event.key === "Enter") {
+      event.preventDefault();
+      renamePet(petField.dataset.petInput, petField);
+      return;
+    }
+    if (petField) return;
     if (event.key === "Enter" && S.screen === "login") {
       submitLogin();
       return;
@@ -1718,6 +1909,7 @@ function boot() {
   window.addEventListener("pagehide", persist);
   if (location.search.includes("shot=1")) window.__CMQ = shotAPI();
   resumeSession();
+  setupPWA();
   render();
 }
 
