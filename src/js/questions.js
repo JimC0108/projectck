@@ -275,7 +275,7 @@ const ANGLE_WHY = {
     "angles",
     "easy",
     { op: "which-angle", want, options },
-    `Which measure is an ${want} angle?`,
+    `Which measure is ${/^[aeiou]/.test(want) ? "an" : "a"} ${want} angle?`,
     `${hit}°`,
     `${hit}° is ${want} because it is ${ANGLE_WHY[want]}`,
     "mc",

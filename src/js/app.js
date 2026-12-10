@@ -357,7 +357,6 @@ function petNamePanelHTML() {
   if (!pets.length) return `<div class="pet-panel"><h3>Name your pet</h3><p>Buy a pet first. Then you can give it a name!</p></div>`;
   return `<div class="pet-panel"><h3>Name your pets</h3><p>Your pet gives you hints in quizzes, in its own voice.</p>${pets.map((pet) => `
     <div class="pet-row" data-pet-row="${pet.id}">
-      <img class="pet-thumb" src="${spriteURL(`${pet.id}.png`)}" alt="">
       <input class="pet-input" type="text" maxlength="${MAX_PET_NAME}" autocomplete="off" autocapitalize="words" spellcheck="false" data-pet-input="${pet.id}" aria-label="Name for ${esc(pet.name)}" placeholder="${esc(pet.name)}">
       <button class="btn green tiny" type="button" data-action="pet-rename" data-id="${pet.id}">Save</button>
       <button class="btn gold tiny" type="button" data-action="pet-reset" data-id="${pet.id}" aria-label="Reset name">Reset</button>

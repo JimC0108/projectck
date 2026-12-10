@@ -1293,10 +1293,11 @@ input[type="text"], input[type="password"], .draft {
 .pet-panel, .skin-panel { margin-top: 12px; padding: 12px; border-radius: 18px; background: rgba(255,255,255,.75); border: 3px dashed #f3c6e4; text-align: left; }
 .pet-panel h3, .skin-panel h3 { margin: 4px 0; }
 .pet-panel p, .skin-panel p { margin: 2px 0 8px; font-size: 14px; }
-.pet-row { display: flex; align-items: center; gap: 6px; margin: 8px 0; }
+.pet-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0; }
+.pet-row .pet-input { grid-column: 1 / -1; width: 100%; }
 .pet-thumb { width: 44px; height: 44px; object-fit: contain; flex: none; }
 .pet-input { flex: 1 1 auto; min-width: 0; min-height: 44px; font: inherit; font-weight: 700; padding: 6px 10px; border-radius: 12px; border: 3px solid #f3c6e4; color: var(--ink); background: #fff; }
-.pet-row .btn { margin: 0; }
+.pet-row .btn { margin: 0; width: 100%; min-width: 0; padding-left: 8px; padding-right: 8px; }
 
 .draw-pad canvas { width: 100%; max-width: 360px; aspect-ratio: 8 / 5; display: block; margin: 0 auto 8px; border-radius: 16px; border: 3px solid #f3c6e4; touch-action: none; background: #fff8fd; cursor: crosshair; }
 .pad-tools { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; margin: 6px 0; }
@@ -1315,12 +1316,26 @@ input[type="text"], input[type="password"], .draft {
 
 /* A drawn skin sits under a soft dark wash so the words stay readable. */
 body.has-skin .btn, body.has-skin .choice, body.has-skin .tabs button.active {
-  background-image: linear-gradient(rgba(60, 20, 90, .38), rgba(60, 20, 90, .38)), var(--skin-img) !important;
+  background-image: var(--skin-img) !important;
   background-size: cover !important;
   background-position: center !important;
   color: #fff !important;
-  text-shadow: 0 1px 3px rgba(0,0,0,.95), 0 0 8px rgba(0,0,0,.7) !important;
+  text-shadow: 0 0 3px #2a0f3d, 1.5px 1.5px 0 #2a0f3d, -1.5px 1.5px 0 #2a0f3d, 1.5px -1.5px 0 #2a0f3d, -1.5px -1.5px 0 #2a0f3d, 0 2px 6px rgba(42,15,61,.9) !important;
 }
+/* Gold buttons keep their dark text, with a light halo instead. */
+body.has-skin .btn.gold {
+  color: #4a2800 !important;
+  text-shadow: 0 0 3px #fff, 1.5px 1.5px 0 #fff, -1.5px 1.5px 0 #fff, 1.5px -1.5px 0 #fff, -1.5px -1.5px 0 #fff !important;
+}
+/* Crossed-out pet-hint choices must still look disabled, skin or not. */
+.choice.gone { opacity: .35; text-decoration: line-through; filter: grayscale(.6); }
+body.has-skin .choice.gone {
+  opacity: .5;
+  background-image: var(--skin-img) !important;
+  filter: grayscale(.9) brightness(.7);
+  outline: 3px dashed #e4234f;
+}
+
 
 </style>
 </head>
@@ -1582,7 +1597,7 @@ body.has-skin .btn, body.has-skin .choice, body.has-skin .tabs button.active {
       "angles",
       "easy",
       { op: "which-angle", want, options },
-      `Which measure is an ${want} angle?`,
+      `Which measure is ${/^[aeiou]/.test(want) ? "an" : "a"} ${want} angle?`,
       `${hit}\xB0`,
       `${hit}\xB0 is ${want} because it is ${ANGLE_WHY[want]}`,
       "mc",
@@ -5206,7 +5221,6 @@ body.has-skin .btn, body.has-skin .choice, body.has-skin .tabs button.active {
     if (!pets.length) return `<div class="pet-panel"><h3>Name your pet</h3><p>Buy a pet first. Then you can give it a name!</p></div>`;
     return `<div class="pet-panel"><h3>Name your pets</h3><p>Your pet gives you hints in quizzes, in its own voice.</p>${pets.map((pet) => `
     <div class="pet-row" data-pet-row="${pet.id}">
-      <img class="pet-thumb" src="${spriteURL(`${pet.id}.png`)}" alt="">
       <input class="pet-input" type="text" maxlength="${MAX_PET_NAME}" autocomplete="off" autocapitalize="words" spellcheck="false" data-pet-input="${pet.id}" aria-label="Name for ${esc(pet.name)}" placeholder="${esc(pet.name)}">
       <button class="btn green tiny" type="button" data-action="pet-rename" data-id="${pet.id}">Save</button>
       <button class="btn gold tiny" type="button" data-action="pet-reset" data-id="${pet.id}" aria-label="Reset name">Reset</button>
