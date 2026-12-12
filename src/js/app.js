@@ -2,7 +2,7 @@ import { QUESTIONS, SKILLS, TIME_LIMIT, questionsFor, displayChoice } from "./qu
 import { answersMatch } from "./answers.js";
 import { LEVELS, WORLDS, worldById, levelsInKingdom, kingdomsIn, kingdomById, nextLevel, nextKingdom, kingdomOpen, planetOpen, planetSlides, kingdomSlides, starsFor } from "./levels.js";
 import { createState, trySwap, clearCells, cellsInBurst, shuffleState, grantMoves, hint } from "./match3.js";
-import { chibiSVG, ITEMS, TABS, itemsIn, sceneFile, spriteURL, wearField } from "./chibi.js";
+import { chibiSVG, ITEMS, TABS, itemsIn, sceneFile, spriteURL, wearField, mapHairStyle } from "./chibi.js";
 import { figureSVG } from "./figures.js";
 import { createAudio } from "./audio.js";
 import { LEADERBOARD_CONFIG } from "./leaderboard.config.js";
@@ -793,14 +793,14 @@ function topbar() {
 }
 
 function itemEquipped(profile, item) {
-  if (item.id === "acc-none") return ["neck", "face", "hair", "hand"].every((slot) => profile.avatar[slot] === "none");
+  if (item.id === "acc-none") return ["neck", "face", "hair", "hand", "back", "waist", "wrist", "pin"].every((slot) => (profile.avatar[slot] || "none") === "none");
   return profile.avatar[wearField(item)] === item.key;
 }
 
 function shopHTML() {
   const profile = S.profile;
   const tab = SHOP_TABS.some((item) => item.id === S.shopTab) ? S.shopTab : "hat";
-  const items = itemsIn(tab);
+  const items = itemsIn(tab, profile.avatar.base);
   const reward = S.celebrate;
   const wonKingdom = reward?.level?.kingdom ? kingdomById(reward.level.kingdom) : null;
   const ending = reward?.level?.n === 10 ? wonKingdom?.ending || "" : "";
@@ -1734,6 +1734,7 @@ function onClick(event) {
     render();
   } else if (action === "base-equip") {
     S.profile.avatar.base = button.dataset.base === "boy" ? "boy" : "girl";
+    S.profile.avatar.hairStyle = mapHairStyle(S.profile.avatar.hairStyle, S.profile.avatar.base);
     save();
     render();
   } else if (action === "skin") {
@@ -1745,7 +1746,8 @@ function onClick(event) {
     const result = buyItem(S.profile, item);
     save();
     render();
-    if (!result.ok) toast(`You need ${item.price - S.profile.gems} more gems.`);
+    if (!result.ok && result.reason === "stars") toast(`Earn ${item.needStars} stars to unlock ${item.name}.`);
+    else if (!result.ok) toast(`You need ${item.price - S.profile.gems} more gems.`);
     else if (!result.equipped) {
       toast(`${itemLabel(S.profile, item)} is yours!`);
       if (item.price > 0) submitBoard();
