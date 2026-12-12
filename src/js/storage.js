@@ -1,5 +1,5 @@
 import { LEVELS, LEGACY_LEVELS } from "./levels.js";
-import { DEFAULT_AVATAR, DEFAULT_OWNED, ITEMS, SCENES, itemById, wearField } from "./chibi.js";
+import { DEFAULT_AVATAR, DEFAULT_OWNED, ITEMS, SCENES, itemById, wearField, mapHairStyle, defaultHairStyle } from "./chibi.js";
 
 const PROFILE_KEY = "cmq-profiles-v1";
 
@@ -53,12 +53,28 @@ export function isoWeek(date) {
   return `${d.getUTCFullYear()}-W${String(week).padStart(2, "0")}`;
 }
 
-const HATS = new Set(["none", "starlight", "kitty", "galaxy", "frog", "red", "cap"]);
-const OUTFITS = new Set(["explorer", "star", "knight", "forest", "rainbow", "pink"]);
-const SHOES = new Set(["sneakers", "boots", "sparkle", "star"]);
-const HAIR_ACC = new Set(["crown", "flower", "bow"]);
-const PETS = new Set(["none", "puppy", "kitty", "bird", "dragon"]);
+function keysOf(slot, wear) {
+  return new Set(ITEMS.filter((item) => (wear ? item.wear === wear : item.slot === slot)).map((item) => item.key));
+}
+const HATS = keysOf("hat");
+const OUTFITS = keysOf("outfit");
+const SHOES = keysOf("shoes");
+const HAIR_ACC = keysOf("accessory", "hair");
+const FACE = keysOf("accessory", "face");
+const NECK = keysOf("accessory", "neck");
+const HAND = keysOf("accessory", "hand");
+const BACK = keysOf("accessory", "back");
+const WAIST = keysOf("accessory", "waist");
+const WRIST = keysOf("accessory", "wrist");
+const PINS = keysOf("accessory", "body-pin");
+const PETS = keysOf("pet");
+const STYLES = keysOf("hairstyle");
+const COLORS = keysOf("haircolor");
 const SCENE_KEYS = new Set(SCENES.map((scene) => scene.id.slice(3)));
+
+function pick(set, value, fallback = "none") {
+  return set.has(value) ? value : fallback;
+}
 
 
 export const CERT_GOAL = 400;
@@ -89,20 +105,27 @@ export function previousYmd(ymd) {
 
 export function migrateProfile(profile) {
   const saved = profile.avatar || {};
+  const base = saved.base === "boy" ? "boy" : "girl";
   const next = {
     ...DEFAULT_AVATAR,
-    base: saved.base === "boy" ? "boy" : "girl",
-    hat: HATS.has(saved.hat) ? saved.hat : "none",
-    outfit: OUTFITS.has(saved.outfit) ? saved.outfit : "explorer",
-    shoes: SHOES.has(saved.shoes) ? saved.shoes : "sneakers",
-    neck: saved.neck === "scarf" ? "scarf" : "none",
-    face: saved.face === "glasses" ? "glasses" : "none",
-    hair: HAIR_ACC.has(saved.hair) ? saved.hair : "none",
-    hand: saved.hand === "wand" ? "wand" : "none",
-    pet: PETS.has(saved.pet) ? saved.pet : "none",
-    background: SCENE_KEYS.has(saved.background) ? saved.background : "world",
+    base,
+    hat: pick(HATS, saved.hat, "none"),
+    outfit: pick(OUTFITS, saved.outfit, "explorer"),
+    shoes: pick(SHOES, saved.shoes, "sneakers"),
+    neck: pick(NECK, saved.neck, "none"),
+    face: pick(FACE, saved.face, "none"),
+    hair: pick(HAIR_ACC, saved.hair, "none"),
+    hand: pick(HAND, saved.hand, "none"),
+    back: pick(BACK, saved.back, "none"),
+    waist: pick(WAIST, saved.waist, "none"),
+    wrist: pick(WRIST, saved.wrist, "none"),
+    pin: pick(PINS, saved.pin, "none"),
+    pet: pick(PETS, saved.pet, "none"),
+    background: pick(SCENE_KEYS, saved.background, "world"),
+    hairStyle: mapHairStyle(pick(STYLES, saved.hairStyle, defaultHairStyle(base)), base),
+    hairColor: pick(COLORS, saved.hairColor, "brown"),
   };
-  const alreadySplit = saved.neck || saved.face || saved.hand || saved.shoes || HAIR_ACC.has(saved.hair);
+  const alreadySplit = saved.neck || saved.face || saved.hand || saved.shoes || HAIR_ACC.has(saved.hair) || saved.back || saved.waist || saved.wrist;
   if (!alreadySplit && saved.accessory && saved.accessory !== "none") {
     if (saved.accessory === "scarf") next.neck = "scarf";
     else if (saved.accessory === "glasses") next.face = "glasses";
@@ -184,7 +207,7 @@ export function createProfile(name, pin, base = "girl") {
     pinHash: hashPin(pin, id),
     created: now,
     visits: 0,
-    avatar: { ...DEFAULT_AVATAR, base: base === "boy" ? "boy" : "girl" },
+    avatar: { ...DEFAULT_AVATAR, base: base === "boy" ? "boy" : "girl", hairStyle: defaultHairStyle(base === "boy" ? "boy" : "girl") },
     owned: [...DEFAULT_OWNED],
     gems: 0,
     levels: {},
@@ -408,6 +431,10 @@ export function applyItem(profile, item) {
     profile.avatar.face = "none";
     profile.avatar.hair = "none";
     profile.avatar.hand = "none";
+    profile.avatar.back = "none";
+    profile.avatar.waist = "none";
+    profile.avatar.wrist = "none";
+    profile.avatar.pin = "none";
     return;
   }
   profile.avatar[wearField(item)] = item.key;
@@ -418,6 +445,7 @@ export function buyItem(profile, item) {
     applyItem(profile, item);
     return { ok: true, equipped: true };
   }
+  if (item.needStars && totalStars(profile) < item.needStars) return { ok: false, reason: "stars" };
   if (profile.gems < item.price) return { ok: false, reason: "gems" };
   profile.gems -= item.price;
   profile.owned.push(item.id);
