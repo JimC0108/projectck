@@ -88,6 +88,8 @@ button:disabled { cursor: default; }
   max-width: min(100%, 280px);
 }
 .who-text { display: flex; flex-direction: column; min-width: 0; text-align: left; }
+.who-line { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; min-width: 0; }
+.who:has(.title-hud) { max-width: min(100%, 340px); }
 .who-text strong, .name-tag {
   font-size: 16px;
   line-height: 1.1;
@@ -1334,6 +1336,89 @@ body.has-skin .choice.gone {
   background-image: var(--skin-img) !important;
   filter: grayscale(.9) brightness(.7);
   outline: 3px dashed #e4234f;
+}
+
+.title-hud {
+  display: inline-block;
+  max-width: 9.2em;
+  padding: 0 7px 1px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1.45;
+  letter-spacing: 0.01em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  box-shadow: 0 1px 0 rgba(70, 30, 10, .18);
+}
+.title-hud.tier-bronze { background: linear-gradient(180deg, #f0b27a, #c4783a); color: #fff; }
+.title-hud.tier-silver { background: linear-gradient(180deg, #f4f7fb, #aeb8c6); color: #1e2836; }
+.title-hud.tier-gold { background: linear-gradient(180deg, #ffe38a, #e8b000); color: #6a3d08; }
+.profile-title {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: fit-content;
+  margin: 6px auto;
+  padding: 5px 12px 6px;
+  border-radius: 8px;
+  font-weight: 800;
+  box-shadow: 0 3px 0 rgba(90, 40, 10, .15);
+}
+.profile-title span {
+  font-size: 10px;
+  letter-spacing: .04em;
+  opacity: .85;
+}
+.profile-title.tier-bronze { background: linear-gradient(180deg, #f0b27a, #c4783a); color: #fff; }
+.profile-title.tier-silver { background: linear-gradient(180deg, #f7f9fc, #c5ced8); color: #243040; }
+.profile-title.tier-gold { background: linear-gradient(180deg, #ffe9a0, #f0b429); color: #6a3d08; }
+.title-none { margin: 4px 0 8px; font-weight: 700; color: #7a6888; }
+.title-how { margin: 0 0 8px; font-weight: 700; }
+.title-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+  margin: 8px 0 14px;
+  text-align: left;
+}
+.title-card {
+  min-width: 0;
+  border: 3px solid transparent;
+  border-radius: 16px;
+  padding: 8px 10px;
+  text-align: left;
+  background: #fff;
+  display: grid;
+  gap: 2px;
+}
+.title-card strong { font-size: 15px; }
+.title-card small { display: block; font-size: 12px; font-weight: 600; color: #6a5080; white-space: normal; line-height: 1.25; }
+.title-tier { font-size: 10px; font-weight: 800; letter-spacing: .04em; }
+.title-card.earned.tier-bronze { background: linear-gradient(180deg, #fff6ee, #ffd7b8); border-color: #d4844a; color: #6a3410; }
+.title-card.earned.tier-silver { background: linear-gradient(180deg, #f3f7fb, #c5d4e6); border-color: #6d8eae; color: #1c3348; }
+.title-card.earned.tier-gold { background: linear-gradient(180deg, #fff8dc, #ffe08a); border-color: #e0a106; color: #6a4a08; }
+.title-card.earned.tier-bronze small,
+.title-card.earned.tier-silver small,
+.title-card.earned.tier-gold small { color: inherit; }
+.title-card.locked,
+.title-card:disabled {
+  background: #eceaf0;
+  color: #8a8496;
+  border-color: #d9d4e0;
+  filter: grayscale(1);
+  opacity: 1;
+  cursor: default;
+}
+.title-card.locked small,
+.title-card:disabled small { color: #8a8496; }
+.title-card.on { box-shadow: 0 0 0 3px #3dce7a; }
+.title-pop { z-index: 36; background: rgba(48, 18, 72, .55); }
+.title-pop .modal { max-height: min(78vh, 520px); overflow: auto; background: #fff; }
+@media (min-width: 720px) {
+  .title-grid { grid-template-columns: 1fr 1fr; }
 }
 
 
@@ -3230,6 +3315,7 @@ body.has-skin .choice.gone {
     if (state.movesLeft <= 0) state.status = "lost";
   }
   function resolveLoops(state, phases, preferId) {
+    let blasts = 0;
     let guard = 0;
     while (guard++ < 24 && state.status === "playing") {
       const groups = groupsOf(state.grid);
@@ -3245,6 +3331,7 @@ body.has-skin .choice.gone {
         }
       }
       const activating = matched.filter((cell) => cell.special);
+      blasts += tallyBlasts(activating);
       const clear = new Set(matched.map((cell) => cell.id));
       for (const cell of activating) {
         const pos = findPos(state.grid, cell.id);
@@ -3274,8 +3361,18 @@ body.has-skin .choice.gone {
       preferId = null;
       if (goalReached(state)) break;
     }
+    return blasts;
+  }
+  function tallyBlasts(cells) {
+    let n = 0;
+    for (const cell of cells) {
+      const kind = cell && cell.special;
+      if (kind === "h" || kind === "v" || kind === "bomb") n += 1;
+    }
+    return n;
   }
   function activateSpecials(state, cells, otherType, phases) {
+    const blasts = tallyBlasts(cells);
     const clear = /* @__PURE__ */ new Set();
     for (const cell of cells) {
       const pos = findPos(state.grid, cell.id);
@@ -3285,7 +3382,7 @@ body.has-skin .choice.gone {
       for (const hit of effectCells(state.grid, pos.r, pos.c, target)) clear.add(hit.id);
       clear.add(cell.id);
     }
-    if (!clear.size) return;
+    if (!clear.size) return 0;
     if (state.goal.type === "clear") {
       for (const id of clear) {
         const pos = findPos(state.grid, id);
@@ -3298,6 +3395,7 @@ body.has-skin .choice.gone {
     const clearIds = [...clear];
     eraseAndFall(state, clearIds);
     phases.push({ clearIds, spawnId: null, gain, grid: cloneGrid(state.grid) });
+    return blasts;
   }
   function createState(level, seed = 1) {
     const state = {
@@ -3337,6 +3435,7 @@ body.has-skin .choice.gone {
     if (!groups.length && !used.length) return { ok: false, state, reason: "nomatch" };
     next2.movesLeft -= 1;
     const phases = [];
+    let blasts = 0;
     const swappedGrid = cloneGrid(next2.grid);
     if (used.length) {
       const other = used.length === 1 ? used[0].id === next2.grid[r1][c1].id ? next2.grid[r2][c2] : next2.grid[r1][c1] : null;
@@ -3352,19 +3451,19 @@ body.has-skin .choice.gone {
         eraseAndFall(next2, clearIds);
         phases.push({ clearIds, spawnId: null, gain: clearIds.length * POINTS_PER_CANDY, grid: cloneGrid(next2.grid) });
       } else {
-        activateSpecials(next2, used, otherType, phases);
+        blasts += activateSpecials(next2, used, otherType, phases);
       }
     }
     const prefer = next2.grid[r2] && findPos(next2.grid, a.id) ? a.id : null;
-    resolveLoops(next2, phases, prefer);
+    blasts += resolveLoops(next2, phases, prefer);
     finishIfNeeded(next2);
-    return { ok: true, state: next2, swappedGrid, phases };
+    return { ok: true, state: next2, swappedGrid, phases, blasts };
   }
   function clearCells(state, ids) {
     const next2 = cloneState(state);
     const phases = [];
     const clearIds = [...new Set(ids)].filter((id) => findPos(next2.grid, id));
-    if (!clearIds.length) return { state, phases };
+    if (!clearIds.length) return { state, phases, blasts: 0 };
     if (next2.goal.type === "clear") {
       for (const id of clearIds) {
         const pos = findPos(next2.grid, id);
@@ -3376,9 +3475,9 @@ body.has-skin .choice.gone {
     next2.powerCleared = (next2.powerCleared || 0) + clearIds.length;
     eraseAndFall(next2, clearIds);
     phases.push({ clearIds, spawnId: null, gain, grid: cloneGrid(next2.grid) });
-    resolveLoops(next2, phases, null);
+    const blasts = resolveLoops(next2, phases, null);
     finishIfNeeded(next2);
-    return { state: next2, phases };
+    return { state: next2, phases, blasts };
   }
   function cellsInBurst(state, r, c, kind) {
     const grid = state.grid;
@@ -3931,6 +4030,10 @@ body.has-skin .choice.gone {
       bell() {
         [1319, 1760, 2093].forEach((f, i) => tone(f, 0.14, "sine", 0.035, i * 0.08));
       },
+      chime() {
+        [784, 988, 1318, 1568].forEach((f, i) => tone(f, 0.16, "sine", 0.04, i * 0.07));
+        tone(2093, 0.22, "triangle", 0.028, 0.32);
+      },
       zoom() {
         tone(520, 0.28, "sine", 0.025, 0, 180);
         tone(1175, 0.1, "triangle", 0.03, 0.16);
@@ -4006,6 +4109,46 @@ body.has-skin .choice.gone {
     date.setUTCDate(date.getUTCDate() - 1);
     return date.toISOString().slice(0, 10);
   }
+  var TITLE_COUNTERS = ["candiesCleared", "blasts", "cascades3", "quizCorrect", "quizStreak", "quizBestStreak", "petHintsUsed", "daysPlayed"];
+  function emptyCounters() {
+    return {
+      candiesCleared: 0,
+      blasts: 0,
+      cascades3: 0,
+      quizCorrect: 0,
+      quizStreak: 0,
+      quizBestStreak: 0,
+      petHintsUsed: 0,
+      daysPlayed: 0,
+      lastPlayYmd: ""
+    };
+  }
+  function ensureTitleFields(profile) {
+    if (!profile || typeof profile !== "object") return profile;
+    const titles = profile.titles;
+    if (!titles || typeof titles !== "object" || Array.isArray(titles)) {
+      profile.titles = { earned: [], selected: null, seen: [] };
+    } else {
+      const seenIds = /* @__PURE__ */ new Set();
+      titles.earned = (Array.isArray(titles.earned) ? titles.earned : []).filter((row) => {
+        if (!row || typeof row.id !== "string" || seenIds.has(row.id)) return false;
+        seenIds.add(row.id);
+        return true;
+      }).map((row) => ({ id: row.id, earnedAt: Number.isFinite(row.earnedAt) ? row.earnedAt : 0 }));
+      titles.seen = [...new Set((Array.isArray(titles.seen) ? titles.seen : []).filter((id) => typeof id === "string"))];
+      titles.selected = typeof titles.selected === "string" && titles.selected ? titles.selected : null;
+    }
+    if (!profile.counters || typeof profile.counters !== "object" || Array.isArray(profile.counters)) {
+      profile.counters = emptyCounters();
+    } else {
+      for (const key of TITLE_COUNTERS) {
+        const value = Number(profile.counters[key]);
+        profile.counters[key] = Number.isFinite(value) && value > 0 ? Math.floor(value) : 0;
+      }
+      profile.counters.lastPlayYmd = typeof profile.counters.lastPlayYmd === "string" && /^\d{4}-\d{2}-\d{2}$/.test(profile.counters.lastPlayYmd) ? profile.counters.lastPlayYmd : "";
+    }
+    return profile;
+  }
   function migrateProfile(profile) {
     const saved = profile.avatar || {};
     const next2 = {
@@ -4065,6 +4208,7 @@ body.has-skin .choice.gone {
     if (!Array.isArray(profile.crowns)) profile.crowns = [];
     if (!profile.reviewDay) profile.reviewDay = { ymd: "", count: 0 };
     if (profile.challenge && profile.challenge.goal === 2400) profile.challenge.goal = CERT_GOAL;
+    ensureTitleFields(profile);
   }
   function loadDB() {
     try {
@@ -4118,7 +4262,9 @@ body.has-skin .choice.gone {
       levelMap: "kingdoms-v1",
       streak: { days: 0, lastYmd: "", best: 0 },
       crowns: [],
-      reviewDay: { ymd: "", count: 0 }
+      reviewDay: { ymd: "", count: 0 },
+      titles: { earned: [], selected: null, seen: [] },
+      counters: emptyCounters()
     };
   }
   var RANKS = [
@@ -4688,6 +4834,147 @@ body.has-skin .choice.gone {
     return { text: `${voice(pet, 1)}${who} says: ${step || "Go one small step at a time. You can do it!"}` };
   }
 
+  // src/js/titles.js
+  var TITLES = [
+    { id: "candy-rookie", name: "Candy Rookie", tier: "bronze", how: "Finish level 1" },
+    { id: "gem-smasher", name: "Gem Smasher", tier: "bronze", how: "Clear 500 candies in total" },
+    { id: "gem-crusher", name: "Gem Crusher", tier: "silver", how: "Clear 5,000 candies in total" },
+    { id: "blast-master", name: "Blast Master", tier: "silver", how: "Set off 50 line blasts or bombs" },
+    { id: "combo-star", name: "Combo Star", tier: "silver", how: "Make a 3-step cascade in one move, 10 times" },
+    { id: "quiz-wizard", name: "Quiz Wizard", tier: "silver", how: "Answer 50 quiz pop-ups correctly" },
+    { id: "math-genius", name: "Math Genius", tier: "gold", how: "Answer 20 quiz pop-ups correctly in a row" },
+    { id: "star-collector", name: "Star Collector", tier: "gold", how: "Earn 30 stars across levels" },
+    { id: "kingdom-hero", name: "Kingdom Hero", tier: "gold", how: "Finish every level in one kingdom" },
+    { id: "pet-friend", name: "Pet Friend", tier: "bronze", how: "Rename a pet and use 10 pet hints" },
+    { id: "daily-sweet", name: "Daily Sweet", tier: "silver", how: "Play on 7 different days" }
+  ];
+  var BY_ID = new Map(TITLES.map((title) => [title.id, title]));
+  function tierLabel(tier) {
+    if (tier === "gold") return "Gold";
+    if (tier === "silver") return "Silver";
+    return "Bronze";
+  }
+  function cascadeCredit(phases) {
+    return Array.isArray(phases) && phases.length >= 3 ? 1 : 0;
+  }
+  function hasPetRename(profile) {
+    const names = profile.petNames;
+    if (!names || typeof names !== "object") return false;
+    return Object.values(names).some((name) => typeof name === "string" && name.trim().length > 0);
+  }
+  function finishedLevelOne(profile) {
+    const levels = profile.levels || {};
+    return LEVELS.some((level) => level.n === 1 && (levels[level.id]?.stars || 0) >= 1);
+  }
+  function finishedOneKingdom(profile) {
+    if (!profile.levels) return false;
+    return KINGDOMS.some((kingdom) => kingdomCleared(profile, kingdom));
+  }
+  function met(profile, id) {
+    const c = profile.counters;
+    switch (id) {
+      case "candy-rookie":
+        return finishedLevelOne(profile);
+      case "gem-smasher":
+        return c.candiesCleared >= 500;
+      case "gem-crusher":
+        return c.candiesCleared >= 5e3;
+      case "blast-master":
+        return c.blasts >= 50;
+      case "combo-star":
+        return c.cascades3 >= 10;
+      case "quiz-wizard":
+        return c.quizCorrect >= 50;
+      case "math-genius":
+        return c.quizBestStreak >= 20;
+      case "star-collector":
+        return totalStars(profile) >= 30;
+      case "kingdom-hero":
+        return finishedOneKingdom(profile);
+      case "pet-friend":
+        return hasPetRename(profile) && c.petHintsUsed >= 10;
+      case "daily-sweet":
+        return c.daysPlayed >= 7;
+      default:
+        return false;
+    }
+  }
+  function syncTitles(profile, now = Date.now()) {
+    ensureTitleFields(profile);
+    if (!profile.levels) profile.levels = {};
+    const have = new Set(profile.titles.earned.map((row) => row.id));
+    const fresh = [];
+    for (const title of TITLES) {
+      if (have.has(title.id) || !met(profile, title.id)) continue;
+      profile.titles.earned.push({ id: title.id, earnedAt: now });
+      have.add(title.id);
+      fresh.push(title);
+      if (!profile.titles.selected) profile.titles.selected = title.id;
+    }
+    if (profile.titles.selected && !have.has(profile.titles.selected)) profile.titles.selected = null;
+    return fresh;
+  }
+  function recordProgress(profile, delta = {}, now = Date.now()) {
+    ensureTitleFields(profile);
+    const c = profile.counters;
+    if (delta.candiesCleared > 0) c.candiesCleared += delta.candiesCleared;
+    if (delta.blasts > 0) c.blasts += delta.blasts;
+    if (delta.cascades3 > 0) c.cascades3 += delta.cascades3;
+    if (delta.quizCorrect > 0) {
+      c.quizCorrect += delta.quizCorrect;
+      c.quizStreak += delta.quizCorrect;
+      if (c.quizStreak > c.quizBestStreak) c.quizBestStreak = c.quizStreak;
+    }
+    if (delta.quizWrong) c.quizStreak = 0;
+    if (delta.petHintsUsed > 0) c.petHintsUsed += delta.petHintsUsed;
+    return syncTitles(profile, now);
+  }
+  function notePlayDay(profile, now = /* @__PURE__ */ new Date()) {
+    ensureTitleFields(profile);
+    const when = now instanceof Date ? now : new Date(now);
+    const ymd = manilaYmd(when);
+    if (profile.counters.lastPlayYmd !== ymd) {
+      profile.counters.lastPlayYmd = ymd;
+      profile.counters.daysPlayed += 1;
+    }
+    return syncTitles(profile, when.getTime());
+  }
+  function selectTitle(profile, id) {
+    ensureTitleFields(profile);
+    if (!BY_ID.has(id)) return false;
+    if (!profile.titles.earned.some((row) => row.id === id)) return false;
+    profile.titles.selected = id;
+    return true;
+  }
+  function selectedTitle(profile) {
+    if (!profile) return null;
+    ensureTitleFields(profile);
+    const id = profile.titles.selected;
+    if (!id || !profile.titles.earned.some((row) => row.id === id)) return null;
+    return BY_ID.get(id) || null;
+  }
+  function unseenTitles(profile) {
+    ensureTitleFields(profile);
+    const seen = new Set(profile.titles.seen);
+    const fresh = [];
+    for (const row of profile.titles.earned) {
+      if (seen.has(row.id)) continue;
+      const title = BY_ID.get(row.id);
+      if (title) fresh.push(title);
+    }
+    return fresh;
+  }
+  function markTitlesSeen(profile, ids) {
+    ensureTitleFields(profile);
+    const have = new Set(profile.titles.seen);
+    for (const id of ids) {
+      if (!have.has(id)) {
+        profile.titles.seen.push(id);
+        have.add(id);
+      }
+    }
+  }
+
   // src/js/skins.js
   var MAX_SKINS = 6;
   var SKIN_W = 256;
@@ -4957,7 +5244,8 @@ body.has-skin .choice.gone {
     modal: null,
     storyStep: 0,
     storyReplay: "",
-    tale: null
+    tale: null,
+    titleFanfare: null
   };
   var leaderboard = createLeaderboard(resolveConfig(), () => S.db.profiles);
   if (leaderboard.mode !== "supabase") S.boardTab = "device";
@@ -5021,9 +5309,11 @@ body.has-skin .choice.gone {
     if (S.timer) clearInterval(S.timer);
     S.timer = null;
   }
-  function playerChip(profile) {
+  function playerChip(profile, options = {}) {
     const rank = rankOf(profile).name;
-    return `<button class="who" data-action="profile" type="button"><span class="who-face">${chibiSVG(profile.avatar, 46)}</span><span class="who-text"><strong>${esc(profile.name)}</strong><em>${esc(rank)}</em></span></button>`;
+    const title = options.title ? selectedTitle(profile) : null;
+    const ribbon = title ? `<span class="title-hud tier-${title.tier}">${esc(title.name)}</span>` : "";
+    return `<button class="who" data-action="profile" type="button"><span class="who-face">${chibiSVG(profile.avatar, 46)}</span><span class="who-text"><span class="who-line"><strong>${esc(profile.name)}</strong>${ribbon}</span><em>${esc(rank)}</em></span></button>`;
   }
   function dock(active) {
     const items = [["review", "Quests"], ["shop", "Customize"], ["planets", "Planets"]];
@@ -5315,6 +5605,8 @@ body.has-skin .choice.gone {
     if (!hint2) return;
     bucket.hintsUsed = (bucket.hintsUsed || 0) + 1;
     bucket.hintLog = [...bucket.hintLog || [], hint2.text];
+    recordProgress(S.profile, { petHintsUsed: 1 });
+    save();
     if (hint2.gone != null) {
       bucket.gone = /* @__PURE__ */ new Set([...bucket.gone || [], hint2.gone]);
       const index = bucket.choices.indexOf(hint2.gone);
@@ -5352,6 +5644,7 @@ body.has-skin .choice.gone {
       toast(result.reason === "empty" ? "Type a name first." : result.reason === "unkind" ? "Please pick a kind name with letters." : "You need to own this pet first.");
       return;
     }
+    syncTitles(S.profile);
     save();
     render();
     toast(`Nice! Your pet is now ${result.name}.`);
@@ -5615,7 +5908,7 @@ body.has-skin .choice.gone {
     }).join("");
     const hero = NODES[current.n - 1];
     const picture = spriteURL(sceneFile(profile.avatar.background, S.world));
-    return `${topbar()}
+    return `${topbar({ title: true })}
     <div class="map-layout">
       <div>
         <div class="world-banners">
@@ -5640,8 +5933,43 @@ body.has-skin .choice.gone {
     </div>
     ${dock("planets")}`;
   }
-  function topbar() {
-    return `<header class="topbar">${playerChip(S.profile)}<span class="spacer"></span><button class="icon-btn" type="button" data-action="board" aria-label="Leaderboard">\u{1F3C6}</button>${soundButton()}</header>`;
+  function topbar(options = {}) {
+    return `<header class="topbar">${playerChip(S.profile, options)}<span class="spacer"></span><button class="icon-btn" type="button" data-action="board" aria-label="Leaderboard">\u{1F3C6}</button>${soundButton()}</header>`;
+  }
+  function chosenTitleHTML(profile) {
+    const title = selectedTitle(profile);
+    if (!title) return `<p class="title-none">No title yet. Earn one below!</p>`;
+    return `<div class="profile-title tier-${title.tier}"><span>${esc(tierLabel(title.tier))}</span><strong>${esc(title.name)}</strong></div>`;
+  }
+  function titleListHTML(profile) {
+    const earned = new Set((profile.titles?.earned || []).map((row) => row.id));
+    const selected = profile.titles?.selected;
+    const cards = TITLES.map((title) => {
+      const got = earned.has(title.id);
+      const on = got && selected === title.id;
+      return `<button type="button" class="title-card tier-${title.tier} ${got ? "earned" : "locked"} ${on ? "on" : ""}" data-action="pick-title" data-id="${title.id}" aria-pressed="${on ? "true" : "false"}" ${got ? "" : "disabled"}>
+      <span class="title-tier">${esc(tierLabel(title.tier))}</span>
+      <strong>${esc(title.name)}</strong>
+      <small>${got ? on ? "Showing under your name" : "Tap to show this title" : `How to earn: ${esc(title.how)}`}</small>
+    </button>`;
+    }).join("");
+    return `<h2>Titles</h2><div class="title-grid">${cards}</div>`;
+  }
+  function titlePopHTML() {
+    const fresh = S.titleFanfare || [];
+    if (!fresh.length) return "";
+    const cards = fresh.map((title) => `<div class="profile-title tier-${title.tier}"><span>${esc(tierLabel(title.tier))}</span><strong>${esc(title.name)}</strong></div><p class="title-how">${esc(title.how)}</p>`).join("");
+    return `<div class="modal-back title-pop" role="dialog" aria-label="New title earned"><div class="modal"><h2>New title earned!</h2>${cards}<button class="btn pink wide" type="button" data-action="dismiss-title">Awesome!</button></div></div>`;
+  }
+  function prepareTitleFanfare() {
+    if (!S.profile || Array.isArray(S.titleFanfare)) return;
+    const fresh = unseenTitles(S.profile);
+    if (fresh.length) {
+      markTitlesSeen(S.profile, fresh.map((title) => title.id));
+      save();
+      audio.chime();
+    }
+    S.titleFanfare = fresh;
   }
   function itemEquipped(profile, item) {
     if (item.id === "acc-none") return ["neck", "face", "hair", "hand"].every((slot) => profile.avatar[slot] === "none");
@@ -5699,7 +6027,9 @@ body.has-skin .choice.gone {
     return `${topbar()}<section class="sheet scene-page" style="text-align:center;background-image:url('${picture}')">
     ${chibiSVG(profile.avatar, 160, { scene: true, world: S.world })}
     <div class="name-tag">${esc(profile.name)}</div>
+    ${chosenTitleHTML(profile)}
     <p class="rank-pill">${esc(rank.name)}</p>
+    ${titleListHTML(profile)}
     ${petTagHTML(profile)}
     <p>${esc(rank.next)}</p>
     <div class="stat-grid">
@@ -5825,6 +6155,7 @@ body.has-skin .choice.gone {
   }
   function render() {
     stopTimer();
+    if (S.screen === "win" && S.profile) prepareTitleFanfare();
     const toastEl = document.getElementById("toast");
     if (toastEl) toastEl.hidden = true;
     const root = document.getElementById("app");
@@ -5844,6 +6175,7 @@ body.has-skin .choice.gone {
     const art = S.screen === "kingdoms" ? spriteURL(S.world === 2 ? "forest.jpg" : "kingdom.jpg") : "";
     const skyStyle = art ? ` style="background-image:linear-gradient(rgba(20,8,40,.18), rgba(20,8,40,.28)),url('${art}')"` : "";
     root.innerHTML = `<div class="${skyClass}"${skyStyle}>${screens[S.screen]()}</div>`;
+    if (S.screen === "win") overlay(titlePopHTML());
     if (S.screen === "review" && S.review && S.review.phase === "ask") startTimer(() => answerReview(null));
     if (S.screen === "board" && S.boardTab === "online" && leaderboard.mode === "supabase" && !S.boardRows.length && !S.boardNote) loadOnline();
     audio.setScene(musicScene());
@@ -5954,7 +6286,16 @@ body.has-skin .choice.gone {
       S.run.lock.cellId = cells[Math.floor(Math.random() * cells.length)].id;
     }
   }
-  async function playResult(result) {
+  async function playResult(result, extra = {}) {
+    if (S.profile && S.run && result?.state) {
+      const gained = Math.max(0, result.state.score - (S.run.state.score || 0));
+      recordProgress(S.profile, {
+        candiesCleared: gained,
+        blasts: (result.blasts || 0) + (extra.blasts || 0),
+        cascades3: cascadeCredit(result.phases)
+      });
+      save();
+    }
     S.busy = true;
     if (result.swappedGrid) {
       audio.swap();
@@ -6092,6 +6433,7 @@ body.has-skin .choice.gone {
     S.question.wasCorrect = correct;
     const badges = noteAnswer(S.profile, q.skill, correct, speedy, false);
     S.question.badges = badges;
+    recordProgress(S.profile, correct ? { quizCorrect: 1 } : { quizWrong: true });
     save();
     if (correct) {
       audio.good();
@@ -6123,7 +6465,8 @@ body.has-skin .choice.gone {
     }
     if (!pos) return;
     const ids = cellsInBurst(state, pos.r, pos.c, power);
-    await playResult(clearCells(state, ids));
+    const blasts = power === "bomb" || power === "line" ? 1 : 0;
+    await playResult(clearCells(state, ids), { blasts });
   }
   function closeWrongPower() {
     S.question = null;
@@ -6144,6 +6487,8 @@ body.has-skin .choice.gone {
     const level = S.run.level;
     const stars = starsFor(level, S.run.state);
     const reward = grantLevel(S.profile, level, stars, S.run.state.score);
+    syncTitles(S.profile);
+    S.titleFanfare = null;
     audio.star(stars);
     if (reward.item || reward.streak) audio.bell();
     S.celebrate = { ...reward, level, score: S.run.state.score };
@@ -6231,6 +6576,7 @@ body.has-skin .choice.gone {
     S.question = null;
     S.selected = null;
     S.celebrate = null;
+    S.titleFanfare = null;
     S.screen = "level";
     overlay("");
     render();
@@ -6331,6 +6677,7 @@ body.has-skin .choice.gone {
     S.screen = screen;
     if (screen !== "review") S.review = null;
     if (screen !== "shop" && screen !== "win") S.celebrate = null;
+    S.titleFanfare = null;
     overlay("");
     save();
     render();
@@ -6552,7 +6899,18 @@ body.has-skin .choice.gone {
     } else if (action === "practice") startReview(button.dataset.skill);
     else if (action === "invite") inviteFriends(toast);
     else if (action === "install") installApp(toast);
-    else if (action === "pet-hint") askPetHint();
+    else if (action === "pick-title") {
+      if (button.disabled) return;
+      if (selectTitle(S.profile, button.dataset.id)) {
+        save();
+        render();
+        const title = selectedTitle(S.profile);
+        if (title) toast(`${title.name} is showing!`);
+      }
+    } else if (action === "dismiss-title") {
+      S.titleFanfare = [];
+      document.querySelector(".title-pop")?.remove();
+    } else if (action === "pet-hint") askPetHint();
     else if (action === "pet-rename") renamePet(button.dataset.id, document.querySelector(`[data-pet-input="${button.dataset.id}"]`));
     else if (action === "pet-reset") {
       resetPetName(S.profile, button.dataset.id);
@@ -6631,6 +6989,7 @@ body.has-skin .choice.gone {
     S.storyStep = 0;
     S.storyReplay = "";
     S.screen = profile.seenStory ? "greet" : "story";
+    notePlayDay(profile);
     rememberThisDevice();
     save();
     render();
@@ -6640,7 +6999,9 @@ body.has-skin .choice.gone {
     const profile = S.db.currentId && S.db.profiles[S.db.currentId];
     if (!profile) return;
     S.profile = profile;
+    notePlayDay(profile);
     S.screen = "planets";
+    save();
   }
   function boot() {
     const app = document.getElementById("app");
