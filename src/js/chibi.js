@@ -217,7 +217,7 @@ const LAYER_FILES = new Set([
   ...["girl", "boy"].flatMap((base) => [
     `${base}_head_base.webp`,
     `${base}_body_outfit-cloud-hoodie.webp`,
-    `${base}_head_hat-bunny.webp`,
+    `${base}_hat_hat-bunny.webp`,
     `${base}_shoes_shoes-clogs.webp`,
     `${base}_back_acc-pip-pack.webp`,
     `${base}_straps_acc-pip-pack.webp`,
@@ -278,7 +278,7 @@ export function wearField(item) {
 function layerFile(base, slot, itemId) {
   if (slot === "pet") return `*_pet_${itemId}.webp`;
   if (slot === "hairstyle") return `${base}_hairstyle_${itemId}.webp`;
-  if (slot === "hat") return `${base}_head_${itemId}.webp`;
+  if (slot === "hat") return `${base}_hat_${itemId}.webp`;
   if (slot === "head") return `${base}_head_${itemId}.webp`;
   if (slot === "pin") return `${base}_body_${itemId}.webp`;
   return `${base}_${slot}_${itemId}.webp`;

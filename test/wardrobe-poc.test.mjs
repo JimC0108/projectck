@@ -103,7 +103,7 @@ test("bunny hat uses the split head and stays above the eyes", () => {
   const svg = chibiSVG(profile.avatar, 160);
   assert.match(svg, /girl_head_base\.webp/);
   assert.match(svg, /girl_hairstyle_waves\.webp/);
-  assert.match(svg, /girl_head_hat-bunny\.webp/);
+  assert.match(svg, /girl_hat_hat-bunny\.webp/);
   assert.match(svg, /background:#ff7eb6/);
   assert.match(svg, /girl_body_outfit-cloud-hoodie\.webp/);
   assert.match(svg, /girl_shoes_shoes-clogs\.webp/);
@@ -111,7 +111,7 @@ test("bunny hat uses the split head and stays above the eyes", () => {
   const boy = chibiSVG({ ...profile.avatar, base: "boy" }, 160);
   assert.match(boy, /boy_head_base\.webp/);
   assert.match(boy, /boy_hairstyle_short\.webp/);
-  assert.match(boy, /boy_head_hat-bunny\.webp/);
+  assert.match(boy, /boy_hat_hat-bunny\.webp/);
 });
 
 test("default avatar still uses the painted head", () => {
@@ -142,8 +142,8 @@ test("proof-of-concept layers are 600x1000 and shop icons exist", () => {
   const names = [
     "girl_body_outfit-cloud-hoodie.webp",
     "boy_body_outfit-cloud-hoodie.webp",
-    "girl_head_hat-bunny.webp",
-    "boy_head_hat-bunny.webp",
+    "girl_hat_hat-bunny.webp",
+    "boy_hat_hat-bunny.webp",
     "girl_shoes_shoes-clogs.webp",
     "boy_shoes_shoes-clogs.webp",
     "girl_back_acc-pip-pack.webp",
