@@ -56,9 +56,9 @@ test("old cmq-profiles-v1 saves keep earned items and gain no broken slots", () 
 
 test("unknown wardrobe ids fall back instead of pointing at a missing file", () => {
   const profile = createProfile("Maya", "1234");
-  profile.avatar.outfit = "plaid-picnic";
-  profile.avatar.hat = "panda";
-  profile.avatar.shoes = "velcro";
+  profile.avatar.outfit = "not-a-real-outfit";
+  profile.avatar.hat = "not-a-real-hat";
+  profile.avatar.shoes = "not-a-real-shoe";
   migrateProfile(profile);
   assert.equal(profile.avatar.outfit, "explorer");
   assert.equal(profile.avatar.hat, "none");
@@ -66,7 +66,27 @@ test("unknown wardrobe ids fall back instead of pointing at a missing file", () 
   const svg = chibiSVG(profile.avatar, 120);
   assert.match(svg, /girl_body_outfit-explorer\.webp/);
   assert.match(svg, /girl_head_hat-none\.webp/);
-  assert.doesNotMatch(svg, /plaid-picnic|hat-panda|shoes-velcro/);
+  assert.doesNotMatch(svg, /not-a-real/);
+});
+
+test("painted wardrobe saves keep their outfit, hat, and shoes", () => {
+  const profile = createProfile("Maya", "1234");
+  profile.avatar.outfit = "plaid-picnic";
+  profile.avatar.hat = "tiger";
+  profile.avatar.shoes = "velcro";
+  profile.avatar.hairColor = "pink";
+  profile.avatar.back = "pip-pack";
+  migrateProfile(profile);
+  assert.equal(profile.avatar.outfit, "plaid-picnic");
+  assert.equal(profile.avatar.hat, "tiger");
+  assert.equal(profile.avatar.shoes, "velcro");
+  assert.equal(profile.avatar.back, "pip-pack");
+  const svg = chibiSVG(profile.avatar, 120);
+  assert.match(svg, /girl_body_outfit-plaid-picnic\.webp/);
+  assert.match(svg, /girl_hat_hat-tiger\.webp/);
+  assert.match(svg, /girl_shoes_shoes-velcro\.webp/);
+  assert.match(svg, /girl_hairstyle_waves\.webp/);
+  assert.match(svg, /girl_straps_acc-pip-pack\.webp/);
 });
 
 test("Pip Pack is purchasable and draws back plus straps over both outfits", () => {
@@ -165,11 +185,57 @@ test("proof-of-concept layers are 600x1000 and shop icons exist", () => {
     const buf = readFileSync(new URL(`sprites/${icon}`, root));
     assert.ok(buf.length > 500, icon);
   }
-  const files = readdirSync(new URL("layers/", root));
-  for (const id of ["outfit-plaid-picnic", "hat-panda", "shoes-velcro"]) {
-    assert.equal(files.some((file) => file.includes(id)), false, id);
-    assert.equal(ITEMS.some((item) => item.id === id), false, id);
+});
+
+test("the rest of the painted wardrobe is in the shop for both bases", () => {
+  const root = new URL("../src/art/", import.meta.url);
+  const outfits = ["plaid-picnic", "stripe-denim", "overalls", "checker", "frog-garden", "sailor", "rose", "midnight"];
+  const hats = ["panda", "fox", "tiger", "owl", "pompom", "trapper", "newsboy", "snowflake"];
+  const shoes = ["velcro", "bow", "hikers", "star-slipper", "heart-slipper", "rainbow-velcro"];
+  const expectFile = (name) => {
+    const buf = readFileSync(new URL(name, root));
+    if (name.endsWith(".webp")) assert.deepEqual(webpSize(buf), [600, 1000], name);
+    else assert.ok(buf.length > 500, name);
+  };
+  for (const key of outfits) {
+    const item = itemById(`outfit-${key}`);
+    assert.ok(item && item.painted && item.price > 0, key);
+    for (const base of ["girl", "boy"]) {
+      expectFile(`layers/${base}_body_outfit-${key}.webp`);
+      const svg = chibiSVG({ base, outfit: key, hairColor: "pink" }, 80);
+      assert.match(svg, new RegExp(`${base}_body_outfit-${key}\\.webp`));
+      assert.match(svg, new RegExp(`${base}_hairstyle_`));
+      assert.doesNotMatch(svg, /undefined/);
+    }
   }
+  for (const key of hats) {
+    const item = itemById(`hat-${key}`);
+    assert.ok(item && !item.hideHair, key);
+    expectFile(`sprites/hat-${key}.png`);
+    for (const base of ["girl", "boy"]) {
+      expectFile(`layers/${base}_hat_hat-${key}.webp`);
+      const svg = chibiSVG({ base, hat: key, hairColor: "pink", back: "pip-pack", outfit: "cloud-hoodie" }, 80);
+      assert.match(svg, new RegExp(`${base}_hat_hat-${key}\\.webp`));
+      assert.match(svg, new RegExp(`${base}_head_base\\.webp`));
+      assert.match(svg, new RegExp(`${base}_hairstyle_`));
+      assert.match(svg, new RegExp(`${base}_back_acc-pip-pack\\.webp`));
+      assert.match(svg, new RegExp(`${base}_straps_acc-pip-pack\\.webp`));
+    }
+  }
+  for (const key of shoes) {
+    assert.ok(itemById(`shoes-${key}`));
+    expectFile(`sprites/shoes-${key}.png`);
+    for (const base of ["girl", "boy"]) {
+      expectFile(`layers/${base}_shoes_shoes-${key}.webp`);
+      assert.match(chibiSVG({ base, shoes: key }, 80), new RegExp(`${base}_shoes_shoes-${key}\\.webp`));
+    }
+  }
+  for (const key of outfits) expectFile(`sprites/outfit-${key}.png`);
+  const tiger = chibiSVG({ base: "girl", hat: "tiger", hairColor: "pink" }, 80);
+  assert.match(tiger, /girl_hairstyle_waves\.webp/);
+  assert.match(tiger, /background:#ff7eb6/);
+  const hood = chibiSVG({ base: "girl", hat: "kitty", hairColor: "pink" }, 80);
+  assert.doesNotMatch(hood, /hairstyle_/);
 });
 
 console.log(`${passed} tests passed`);

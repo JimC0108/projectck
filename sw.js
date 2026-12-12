@@ -1,6 +1,6 @@
 // Offline cache for Candy Math Kingdoms. All paths are relative, so it works under /candy-math-kingdoms/.
 // The build puts a hash of the game in VERSION, so a new game version replaces the old cache.
-const VERSION = "8b65a90d80";
+const VERSION = "376c7a8287";
 const CACHE = `cmq-${VERSION}`;
 const CORE = ["./", "./index.html", "./manifest.json", "./icons/icon-192.png", "./icons/icon-512.png", "./icons/icon-maskable-512.png", "./icons/apple-touch-icon.png"];
 
