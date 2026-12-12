@@ -87,6 +87,52 @@ export function previousYmd(ymd) {
   return date.toISOString().slice(0, 10);
 }
 
+const TITLE_COUNTERS = ["candiesCleared", "blasts", "cascades3", "quizCorrect", "quizStreak", "quizBestStreak", "petHintsUsed", "daysPlayed"];
+
+export function emptyCounters() {
+  return {
+    candiesCleared: 0,
+    blasts: 0,
+    cascades3: 0,
+    quizCorrect: 0,
+    quizStreak: 0,
+    quizBestStreak: 0,
+    petHintsUsed: 0,
+    daysPlayed: 0,
+    lastPlayYmd: "",
+  };
+}
+
+// Fills titles and counters on old cmq-profiles-v1 saves without touching anything else.
+export function ensureTitleFields(profile) {
+  if (!profile || typeof profile !== "object") return profile;
+  const titles = profile.titles;
+  if (!titles || typeof titles !== "object" || Array.isArray(titles)) {
+    profile.titles = { earned: [], selected: null, seen: [] };
+  } else {
+    const seenIds = new Set();
+    titles.earned = (Array.isArray(titles.earned) ? titles.earned : []).filter((row) => {
+      if (!row || typeof row.id !== "string" || seenIds.has(row.id)) return false;
+      seenIds.add(row.id);
+      return true;
+    }).map((row) => ({ id: row.id, earnedAt: Number.isFinite(row.earnedAt) ? row.earnedAt : 0 }));
+    titles.seen = [...new Set((Array.isArray(titles.seen) ? titles.seen : []).filter((id) => typeof id === "string"))];
+    titles.selected = typeof titles.selected === "string" && titles.selected ? titles.selected : null;
+  }
+  if (!profile.counters || typeof profile.counters !== "object" || Array.isArray(profile.counters)) {
+    profile.counters = emptyCounters();
+  } else {
+    for (const key of TITLE_COUNTERS) {
+      const value = Number(profile.counters[key]);
+      profile.counters[key] = Number.isFinite(value) && value > 0 ? Math.floor(value) : 0;
+    }
+    profile.counters.lastPlayYmd = typeof profile.counters.lastPlayYmd === "string" && /^\d{4}-\d{2}-\d{2}$/.test(profile.counters.lastPlayYmd)
+      ? profile.counters.lastPlayYmd
+      : "";
+  }
+  return profile;
+}
+
 export function migrateProfile(profile) {
   const saved = profile.avatar || {};
   const next = {
@@ -146,6 +192,7 @@ export function migrateProfile(profile) {
   if (!Array.isArray(profile.crowns)) profile.crowns = [];
   if (!profile.reviewDay) profile.reviewDay = { ymd: "", count: 0 };
   if (profile.challenge && profile.challenge.goal === 2400) profile.challenge.goal = CERT_GOAL;
+  ensureTitleFields(profile);
 }
 
 export function loadDB() {
@@ -204,6 +251,8 @@ export function createProfile(name, pin, base = "girl") {
     streak: { days: 0, lastYmd: "", best: 0 },
     crowns: [],
     reviewDay: { ymd: "", count: 0 },
+    titles: { earned: [], selected: null, seen: [] },
+    counters: emptyCounters(),
   };
 }
 

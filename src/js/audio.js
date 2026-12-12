@@ -182,6 +182,10 @@ export function createAudio() {
     bell() {
       [1319, 1760, 2093].forEach((f, i) => tone(f, 0.14, "sine", 0.035, i * 0.08));
     },
+    chime() {
+      [784, 988, 1318, 1568].forEach((f, i) => tone(f, 0.16, "sine", 0.04, i * 0.07));
+      tone(2093, 0.22, "triangle", 0.028, 0.32);
+    },
     zoom() {
       tone(520, 0.28, "sine", 0.025, 0, 180);
       tone(1175, 0.1, "triangle", 0.03, 0.16);

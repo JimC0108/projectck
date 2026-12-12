@@ -14,6 +14,9 @@ import {
   DAILY_CROWNS, RAINBOW_CROWN,
 } from "./storage.js";
 import { activePet, hintBudget, itemLabel, nextHint, ownedPets, petName, resetPetName, setPetName, MAX_PET_NAME } from "./pets.js";
+import {
+  TITLES, cascadeCredit, markTitlesSeen, notePlayDay, recordProgress, selectTitle, selectedTitle, syncTitles, tierLabel, unseenTitles,
+} from "./titles.js";
 import { PAD, MAX_SKINS, activeSkin, addSkin, applySkin, attachPad, pickSkin, removeSkin, skinList } from "./skins.js";
 import { inviteFriends, installApp, setupPWA, shareRowHTML, syncInstallButtons } from "./pwa.js";
 
@@ -48,6 +51,7 @@ const S = {
   storyStep: 0,
   storyReplay: "",
   tale: null,
+  titleFanfare: null,
 };
 
 const leaderboard = createLeaderboard(resolveConfig(), () => S.db.profiles);
@@ -126,9 +130,11 @@ function stopTimer() {
   S.timer = null;
 }
 
-function playerChip(profile) {
+function playerChip(profile, options = {}) {
   const rank = rankOf(profile).name;
-  return `<button class="who" data-action="profile" type="button"><span class="who-face">${chibiSVG(profile.avatar, 46)}</span><span class="who-text"><strong>${esc(profile.name)}</strong><em>${esc(rank)}</em></span></button>`;
+  const title = options.title ? selectedTitle(profile) : null;
+  const ribbon = title ? `<span class="title-hud tier-${title.tier}">${esc(title.name)}</span>` : "";
+  return `<button class="who" data-action="profile" type="button"><span class="who-face">${chibiSVG(profile.avatar, 46)}</span><span class="who-text"><span class="who-line"><strong>${esc(profile.name)}</strong>${ribbon}</span><em>${esc(rank)}</em></span></button>`;
 }
 
 function dock(active) {
@@ -449,6 +455,8 @@ function askPetHint() {
   if (!hint) return;
   bucket.hintsUsed = (bucket.hintsUsed || 0) + 1;
   bucket.hintLog = [...(bucket.hintLog || []), hint.text];
+  recordProgress(S.profile, { petHintsUsed: 1 });
+  save();
   if (hint.gone != null) {
     bucket.gone = new Set([...(bucket.gone || []), hint.gone]);
     const index = bucket.choices.indexOf(hint.gone);
@@ -480,6 +488,7 @@ function renamePet(id, input) {
     toast(result.reason === "empty" ? "Type a name first." : result.reason === "unkind" ? "Please pick a kind name with letters." : "You need to own this pet first.");
     return;
   }
+  syncTitles(S.profile);
   save();
   render();
   toast(`Nice! Your pet is now ${result.name}.`);
@@ -762,7 +771,7 @@ function mapHTML() {
   }).join("");
   const hero = NODES[current.n - 1];
   const picture = spriteURL(sceneFile(profile.avatar.background, S.world));
-  return `${topbar()}
+  return `${topbar({ title: true })}
     <div class="map-layout">
       <div>
         <div class="world-banners">
@@ -788,8 +797,47 @@ function mapHTML() {
     ${dock("planets")}`;
 }
 
-function topbar() {
-  return `<header class="topbar">${playerChip(S.profile)}<span class="spacer"></span><button class="icon-btn" type="button" data-action="board" aria-label="Leaderboard">🏆</button>${soundButton()}</header>`;
+function topbar(options = {}) {
+  return `<header class="topbar">${playerChip(S.profile, options)}<span class="spacer"></span><button class="icon-btn" type="button" data-action="board" aria-label="Leaderboard">🏆</button>${soundButton()}</header>`;
+}
+
+function chosenTitleHTML(profile) {
+  const title = selectedTitle(profile);
+  if (!title) return `<p class="title-none">No title yet. Earn one below!</p>`;
+  return `<div class="profile-title tier-${title.tier}"><span>${esc(tierLabel(title.tier))}</span><strong>${esc(title.name)}</strong></div>`;
+}
+
+function titleListHTML(profile) {
+  const earned = new Set((profile.titles?.earned || []).map((row) => row.id));
+  const selected = profile.titles?.selected;
+  const cards = TITLES.map((title) => {
+    const got = earned.has(title.id);
+    const on = got && selected === title.id;
+    return `<button type="button" class="title-card tier-${title.tier} ${got ? "earned" : "locked"} ${on ? "on" : ""}" data-action="pick-title" data-id="${title.id}" aria-pressed="${on ? "true" : "false"}" ${got ? "" : "disabled"}>
+      <span class="title-tier">${esc(tierLabel(title.tier))}</span>
+      <strong>${esc(title.name)}</strong>
+      <small>${got ? (on ? "Showing under your name" : "Tap to show this title") : `How to earn: ${esc(title.how)}`}</small>
+    </button>`;
+  }).join("");
+  return `<h2>Titles</h2><div class="title-grid">${cards}</div>`;
+}
+
+function titlePopHTML() {
+  const fresh = S.titleFanfare || [];
+  if (!fresh.length) return "";
+  const cards = fresh.map((title) => `<div class="profile-title tier-${title.tier}"><span>${esc(tierLabel(title.tier))}</span><strong>${esc(title.name)}</strong></div><p class="title-how">${esc(title.how)}</p>`).join("");
+  return `<div class="modal-back title-pop" role="dialog" aria-label="New title earned"><div class="modal"><h2>New title earned!</h2>${cards}<button class="btn pink wide" type="button" data-action="dismiss-title">Awesome!</button></div></div>`;
+}
+
+function prepareTitleFanfare() {
+  if (!S.profile || Array.isArray(S.titleFanfare)) return;
+  const fresh = unseenTitles(S.profile);
+  if (fresh.length) {
+    markTitlesSeen(S.profile, fresh.map((title) => title.id));
+    save();
+    audio.chime();
+  }
+  S.titleFanfare = fresh;
 }
 
 function itemEquipped(profile, item) {
@@ -852,7 +900,9 @@ function profileHTML() {
   return `${topbar()}<section class="sheet scene-page" style="text-align:center;background-image:url('${picture}')">
     ${chibiSVG(profile.avatar, 160, { scene: true, world: S.world })}
     <div class="name-tag">${esc(profile.name)}</div>
+    ${chosenTitleHTML(profile)}
     <p class="rank-pill">${esc(rank.name)}</p>
+    ${titleListHTML(profile)}
     ${petTagHTML(profile)}
     <p>${esc(rank.next)}</p>
     <div class="stat-grid">
@@ -991,6 +1041,7 @@ function levelHTML() {
 
 function render() {
   stopTimer();
+  if (S.screen === "win" && S.profile) prepareTitleFanfare();
   const toastEl = document.getElementById("toast");
   if (toastEl) toastEl.hidden = true;
   const root = document.getElementById("app");
@@ -1010,6 +1061,7 @@ function render() {
   const art = S.screen === "kingdoms" ? spriteURL(S.world === 2 ? "forest.jpg" : "kingdom.jpg") : "";
   const skyStyle = art ? ` style="background-image:linear-gradient(rgba(20,8,40,.18), rgba(20,8,40,.28)),url('${art}')"` : "";
   root.innerHTML = `<div class="${skyClass}"${skyStyle}>${screens[S.screen]()}</div>`;
+  if (S.screen === "win") overlay(titlePopHTML());
   if (S.screen === "review" && S.review && S.review.phase === "ask") startTimer(() => answerReview(null));
   if (S.screen === "board" && S.boardTab === "online" && leaderboard.mode === "supabase" && !S.boardRows.length && !S.boardNote) loadOnline();
   audio.setScene(musicScene());
@@ -1124,7 +1176,16 @@ function keepLock() {
   }
 }
 
-async function playResult(result) {
+async function playResult(result, extra = {}) {
+  if (S.profile && S.run && result?.state) {
+    const gained = Math.max(0, result.state.score - (S.run.state.score || 0));
+    recordProgress(S.profile, {
+      candiesCleared: gained,
+      blasts: (result.blasts || 0) + (extra.blasts || 0),
+      cascades3: cascadeCredit(result.phases),
+    });
+    save();
+  }
   S.busy = true;
   if (result.swappedGrid) {
     audio.swap();
@@ -1272,6 +1333,7 @@ function resolvePlay(raw) {
   S.question.wasCorrect = correct;
   const badges = noteAnswer(S.profile, q.skill, correct, speedy, false);
   S.question.badges = badges;
+  recordProgress(S.profile, correct ? { quizCorrect: 1 } : { quizWrong: true });
   save();
   if (correct) {
     audio.good();
@@ -1304,7 +1366,8 @@ async function activate(power) {
   }
   if (!pos) return;
   const ids = cellsInBurst(state, pos.r, pos.c, power);
-  await playResult(clearCells(state, ids));
+  const blasts = power === "bomb" || power === "line" ? 1 : 0;
+  await playResult(clearCells(state, ids), { blasts });
 }
 
 function closeWrongPower() {
@@ -1327,6 +1390,8 @@ function onWin() {
   const level = S.run.level;
   const stars = starsFor(level, S.run.state);
   const reward = grantLevel(S.profile, level, stars, S.run.state.score);
+  syncTitles(S.profile);
+  S.titleFanfare = null;
   audio.star(stars);
   if (reward.item || reward.streak) audio.bell();
   S.celebrate = { ...reward, level, score: S.run.state.score };
@@ -1419,6 +1484,7 @@ function startLevel(id) {
   S.question = null;
   S.selected = null;
   S.celebrate = null;
+  S.titleFanfare = null;
   S.screen = "level";
   overlay("");
   render();
@@ -1528,6 +1594,7 @@ function go(screen) {
   S.screen = screen;
   if (screen !== "review") S.review = null;
   if (screen !== "shop" && screen !== "win") S.celebrate = null;
+  S.titleFanfare = null;
   overlay("");
   save();
   render();
@@ -1753,6 +1820,18 @@ function onClick(event) {
   } else if (action === "practice") startReview(button.dataset.skill);
   else if (action === "invite") inviteFriends(toast);
   else if (action === "install") installApp(toast);
+  else if (action === "pick-title") {
+    if (button.disabled) return;
+    if (selectTitle(S.profile, button.dataset.id)) {
+      save();
+      render();
+      const title = selectedTitle(S.profile);
+      if (title) toast(`${title.name} is showing!`);
+    }
+  } else if (action === "dismiss-title") {
+    S.titleFanfare = [];
+    document.querySelector(".title-pop")?.remove();
+  }
   else if (action === "pet-hint") askPetHint();
   else if (action === "pet-rename") renamePet(button.dataset.id, document.querySelector(`[data-pet-input="${button.dataset.id}"]`));
   else if (action === "pet-reset") {
@@ -1836,6 +1915,7 @@ function enter(profile) {
   S.storyStep = 0;
   S.storyReplay = "";
   S.screen = profile.seenStory ? "greet" : "story";
+  notePlayDay(profile);
   rememberThisDevice();
   save();
   render();
@@ -1846,7 +1926,9 @@ function resumeSession() {
   const profile = S.db.currentId && S.db.profiles[S.db.currentId];
   if (!profile) return;
   S.profile = profile;
+  notePlayDay(profile);
   S.screen = "planets";
+  save();
 }
 
 function boot() {

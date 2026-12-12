@@ -194,6 +194,7 @@ function finishIfNeeded(state) {
 }
 
 function resolveLoops(state, phases, preferId) {
+  let blasts = 0;
   let guard = 0;
   while (guard++ < 24 && state.status === "playing") {
     const groups = groupsOf(state.grid);
@@ -209,6 +210,7 @@ function resolveLoops(state, phases, preferId) {
       }
     }
     const activating = matched.filter((cell) => cell.special);
+    blasts += tallyBlasts(activating);
     const clear = new Set(matched.map((cell) => cell.id));
     for (const cell of activating) {
       const pos = findPos(state.grid, cell.id);
@@ -238,9 +240,20 @@ function resolveLoops(state, phases, preferId) {
     preferId = null;
     if (goalReached(state)) break;
   }
+  return blasts;
+}
+
+function tallyBlasts(cells) {
+  let n = 0;
+  for (const cell of cells) {
+    const kind = cell && cell.special;
+    if (kind === "h" || kind === "v" || kind === "bomb") n += 1;
+  }
+  return n;
 }
 
 function activateSpecials(state, cells, otherType, phases) {
+  const blasts = tallyBlasts(cells);
   const clear = new Set();
   for (const cell of cells) {
     const pos = findPos(state.grid, cell.id);
@@ -250,7 +263,7 @@ function activateSpecials(state, cells, otherType, phases) {
     for (const hit of effectCells(state.grid, pos.r, pos.c, target)) clear.add(hit.id);
     clear.add(cell.id);
   }
-  if (!clear.size) return;
+  if (!clear.size) return 0;
   if (state.goal.type === "clear") {
     for (const id of clear) {
       const pos = findPos(state.grid, id);
@@ -263,6 +276,7 @@ function activateSpecials(state, cells, otherType, phases) {
   const clearIds = [...clear];
   eraseAndFall(state, clearIds);
   phases.push({ clearIds, spawnId: null, gain, grid: cloneGrid(state.grid) });
+  return blasts;
 }
 
 export function createState(level, seed = 1) {
@@ -305,6 +319,7 @@ export function trySwap(state, r1, c1, r2, c2) {
   if (!groups.length && !used.length) return { ok: false, state, reason: "nomatch" };
   next.movesLeft -= 1;
   const phases = [];
+  let blasts = 0;
   const swappedGrid = cloneGrid(next.grid);
   if (used.length) {
     const other = used.length === 1 ? (used[0].id === next.grid[r1][c1].id ? next.grid[r2][c2] : next.grid[r1][c1]) : null;
@@ -320,20 +335,20 @@ export function trySwap(state, r1, c1, r2, c2) {
       eraseAndFall(next, clearIds);
       phases.push({ clearIds, spawnId: null, gain: clearIds.length * POINTS_PER_CANDY, grid: cloneGrid(next.grid) });
     } else {
-      activateSpecials(next, used, otherType, phases);
+      blasts += activateSpecials(next, used, otherType, phases);
     }
   }
   const prefer = next.grid[r2] && findPos(next.grid, a.id) ? a.id : null;
-  resolveLoops(next, phases, prefer);
+  blasts += resolveLoops(next, phases, prefer);
   finishIfNeeded(next);
-  return { ok: true, state: next, swappedGrid, phases };
+  return { ok: true, state: next, swappedGrid, phases, blasts };
 }
 
 export function clearCells(state, ids) {
   const next = cloneState(state);
   const phases = [];
   const clearIds = [...new Set(ids)].filter((id) => findPos(next.grid, id));
-  if (!clearIds.length) return { state, phases };
+  if (!clearIds.length) return { state, phases, blasts: 0 };
   if (next.goal.type === "clear") {
     for (const id of clearIds) {
       const pos = findPos(next.grid, id);
@@ -345,9 +360,9 @@ export function clearCells(state, ids) {
   next.powerCleared = (next.powerCleared || 0) + clearIds.length;
   eraseAndFall(next, clearIds);
   phases.push({ clearIds, spawnId: null, gain, grid: cloneGrid(next.grid) });
-  resolveLoops(next, phases, null);
+  const blasts = resolveLoops(next, phases, null);
   finishIfNeeded(next);
-  return { state: next, phases };
+  return { state: next, phases, blasts };
 }
 
 export function cellsInBurst(state, r, c, kind) {
